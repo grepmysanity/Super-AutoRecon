@@ -470,6 +470,16 @@ def template_appendix():
 	P += ['The source code of the AutoRecon plugins that produced output is added below by the AutoRecon import.']
 	return [{'title': 'Tools and Custom Scripts', 'content': tools}, {'title': 'Custom Tool Source Code', 'content': '\n'.join(P) + '\n'}]
 
+def _template_blocks():
+	"""template_appendix(), but never fatal: a report must still be written if a cited tool has gone missing."""
+	try:
+		return template_appendix()
+	except Exception as e:
+		return [{'title': 'Tools and Custom Scripts',
+		         'content': f'The pre-cited template could not be generated ({e.__class__.__name__}: {e}). '
+		                    'Cite the host tools by hand, or re-run this report once the cause is fixed.\n'}]
+
+
 def _safe_command(text):
 	if re.search(r'(?i)autorecon-cookie|--(?:global\.)?(?:cookie|password|token)\b|'
 	             r'\b(?:set-cookie|cookie|authorization)\s*:|(?:https?|ftp)://[^/\s]+@|'
@@ -1182,5 +1192,6 @@ class SysreptorReport(Report):
 			json.dump(data, fh, indent=1)
 		with open(os.path.join(outdir, '_sysreptor_overview.md'), 'w') as fh:
 			fh.write(f'<!-- SysReptor Methodologies fields, generated {stamp}. Custom plugins actually used this run are listed in _tools_used.md. -->\n\n--- Information Gathering (target list) ---\n\n{info}\n--- Service Enumeration (overview) ---\n\n{enum}' + ''.join(f'\n--- Appendix (this scan; the AutoRecon import adds it): {e["title"]} ---\n\n{e["content"]}\n' for e in data['appendix'])
+				+ ''.join(f'\n--- Template (paste once into the SysReptor project design, above the AutoRecon block): {e["title"]} ---\n\n{e["content"]}\n' for e in _template_blocks())
 				)
 		tools_used_md(outdir)
