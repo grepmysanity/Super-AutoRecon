@@ -1,6 +1,25 @@
 from autorecon.plugins import PortScan
 from autorecon.config import config
-import re, requests
+import asyncio, re
+
+async def detect_wsman(service, target):
+	if service.name != 'http' or service.port not in (5985, 5986):
+		return
+	url = ('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman'
+	process = None
+	try:
+		process = await asyncio.create_subprocess_exec(
+			'curl', '--silent', '--output', '/dev/null', '--write-out', '%{http_code}',
+			'--connect-timeout', '3', '--max-time', '10', '--insecure', url,
+			stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+		status, _ = await asyncio.wait_for(process.communicate(), timeout=12)
+	except (OSError, asyncio.TimeoutError):
+		if process is not None and process.returncode is None:
+			process.kill()
+			await process.wait()
+		return
+	if process.returncode == 0 and status.strip() in (b'401', b'405'):
+		service.name = 'wsman'
 
 class AllTCPPortScan(PortScan):
 
@@ -36,14 +55,7 @@ class AllTCPPortScan(PortScan):
 
 				if service:
 					# Check if HTTP service appears to be WinRM. If so, override service name as wsman.
-					if service.name == 'http' and service.port in [5985, 5986]:
-						wsman = requests.get(('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman', verify=False)
-						if wsman.status_code == 405:
-							service.name = 'wsman'
-							wsman = requests.post(('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman', verify=False)
-						else:
-							if wsman.status_code == 401:
-								service.name = 'wsman'
+					await detect_wsman(service, target)
 
 					services.append(service)
 			else:

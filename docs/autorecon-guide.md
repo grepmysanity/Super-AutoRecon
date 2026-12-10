@@ -4,7 +4,7 @@ The detailed plugin catalog below is a **November 9 snapshot**, not the current 
 
 ## Read this before selecting a profile
 
-**Use `autorecon-exam --udp` for the current first pass.** It runs AutoRecon as `kali` with the reviewed user config/plugins, launches a separate sudo UDP scan, and saves a private run directory. If you invoke `sudo autorecon` directly, root reads separate config/plugins; resync them first with `sudo sh /home/kali/tools/setup/sync-autorecon-root.sh` and verify its output. The 1 December root sync verified 115 Python files and both TOML files against the user copy; root loads 113 plugins. Review the [pre-import checklist](field-reporting.html#autorecon-coverage-review) and [run-health record](field-decision-workbook.html#run-health).
+**Use `autorecon-exam --udp` for the current first pass.** It runs AutoRecon as `kali` with the reviewed user config/plugins, launches a separate sudo UDP scan, and saves a private run directory. If you invoke `sudo autorecon` directly, root reads separate config/plugins; resync them first with `sudo sh /home/kali/tools/setup/sync-autorecon-root.sh` and verify its output. Root parity has not been verified after the 10 December changes; run the sync and confirm its source hashes before direct sudo use. Review the [pre-import checklist](field-reporting.html#autorecon-coverage-review) and [run-health record](field-decision-workbook.html#run-health).
 
 **Credential handling:** the authenticated launcher and plugin are disabled because an earlier implementation retained session values. Keep live credentials out of command arguments, scan artifacts and report text.
 
@@ -27,7 +27,7 @@ For example, the five `bruteforce-*` files are suggestion-only. This does not ma
 
 ## Local configuration and plugin selection
 
-The active launcher is `/home/kali/.local/bin/autorecon`; it uses a user-local virtual environment. Its active data directory is `/home/kali/.local/share/AutoRecon`, not an older documentation path under `~/.config/AutoRecon/plugins`. `~/.config/AutoRecon/config.toml` sets the exam-safety exclusions, the output layout (one `Scan_Results` folder in the directory you run from; see *Output layout*) and bounded first-pass wordlists/thread counts (see *Speed settings*). The global configuration supplies wordlists and output-matching patterns; no domain is configured. Root is a separate installation: `sudo autorecon` runs `/usr/bin/autorecon`, the dpkg-owned 2.0.36 under `/usr/lib/python3/dist-packages/autorecon` (which differs from upstream only by two Kali regex fixes), with `/root/.config/AutoRecon` and `/root/.local/share/AutoRecon/plugins` of its own. The plugin set was re-synced on 10 December and is byte-for-byte identical to this account's; `autorecon --list` and `sudo autorecon --list` both report 127 plugins. Any change here must be repeated there. An explicitly selected config/plugin directory or other runtime options can override this setup.
+The active launcher is `/home/kali/.local/bin/autorecon`; it uses a user-local virtual environment. Its active data directory is `/home/kali/.local/share/AutoRecon`, not an older documentation path under `~/.config/AutoRecon/plugins`. `~/.config/AutoRecon/config.toml` sets the exam-safety exclusions, the output layout (one `Scan_Results` folder in the directory you run from; see *Output layout*) and bounded first-pass wordlists/thread counts (see *Speed settings*). The global configuration supplies wordlists and output-matching patterns; no domain is configured. Root is a separate installation: `sudo autorecon` runs `/usr/bin/autorecon`, the dpkg-owned 2.0.36 under `/usr/lib/python3/dist-packages/autorecon` (which differs from upstream only by two Kali regex fixes), with `/root/.config/AutoRecon` and `/root/.local/share/AutoRecon/plugins` of its own. The user installation currently loads 127 plugin entries. Root parity has not been verified since the 10 December edits; run `sudo sh /home/kali/tools/setup/sync-autorecon-root.sh` and check its hashes and `sudo autorecon --list` before direct sudo use. Any change here must be repeated there. An explicitly selected config/plugin directory or other runtime options can override this setup.
 
 The implementation adds each plugin slug as an additional runtime tag; the JSON preserves declared tags and runtime tags separately. Tags select groups. `+` requires all tags in a group; commas separate alternative groups. Exclusions remove tag matches. Explicit `--port-scans`, `--service-scans` and `--reports` slugs override the tag/exclusion decision for those plugins, so combining them can re-enable something you thought excluded. A list of service slugs alone does **not** disable other default-tagged plugins. `--tags` can instead use a deliberately nonmatching value while explicitly selecting reviewed slugs. None of that neutralizes scripts in an unreviewed port plugin. Confirm selection with the local plugin list and source before a run. [AutoRecon usage](https://github.com/AutoRecon/AutoRecon/wiki/Usage)
 
@@ -75,7 +75,7 @@ These are things the stock setup does not do for you. Each has a fallback that d
 
 | Gap | Why it matters | What to do |
 |---|---|---|
-| **UDP needs root.** `portscan-top-100-udp-ports` logs "UDP scan requires AutoRecon be run with root privileges" and skips when run as `kali`. | SNMP (161/udp), TFTP and IKE are classic missed footholds. | Use `autorecon-exam --udp "$IP"`: it runs the user AutoRecon config/plugins and a parallel sudo top-100 UDP scan, then follows up 161/udp when observed. If using `sudo autorecon` directly, first run `sudo sh /home/kali/tools/setup/sync-autorecon-root.sh` and check its hashes; root's files were synchronized and verified on 1 December; repeat the sync after later changes. |
+| **UDP needs root.** `portscan-top-100-udp-ports` logs "UDP scan requires AutoRecon be run with root privileges" and skips when run as `kali`. | SNMP (161/udp), TFTP and IKE are classic missed footholds. | Use `autorecon-exam --udp "$IP"`: it runs the user AutoRecon config/plugins and a parallel sudo top-100 UDP scan, then follows up 161/udp when observed. If using `sudo autorecon` directly, first run `sudo sh /home/kali/tools/setup/sync-autorecon-root.sh` and check its hashes; the current root copy is unverified after the 10 December changes. |
 | **Extended `snmpwalk` is installed (2026-11-04).** The active `~/.local/share/AutoRecon/plugins/snmpwalk.py` is now your extended version (23 walks: full `.1` tree, system, interfaces, IP/route/ARP tables, UDP ports, process parameters, real installed-software OID, LanMgr domain/shares, NET-SNMP-EXTEND objects/output, UCD exec/process tables, plus the 8 stock walks). Verified against a local test agent: the extend walk captured a seeded credential the stock first walk missed. Stock copy kept as `snmpwalk.py.stock-2026-11-04`; source copy unchanged in `~/tools/sources/autorecon/…/default-plugins/`. | Process arguments, accounts and extend output often hold credentials. | It runs only on **udp/161** after the **root** UDP scan finds SNMP, with community `public` and SNMP v1; the full `.1` walk can take many minutes over the VPN and runs before the extend walks. Fallback by hand with the community you found: `snmpbulkwalk -v2c -c COMMUNITY "$IP" 1.3.6.1.4.1.8072.1.3.2` and `snmpbulkwalk -v2c -c COMMUNITY "$IP" .1 > snmp-full.txt`. Restore stock: `cp ~/.local/share/AutoRecon/plugins/snmpwalk.py.stock-2026-11-04 ~/.local/share/AutoRecon/plugins/snmpwalk.py`. |
 | **No hostname/domain configured.** `global.domain`, `--vhost-enum.hostname` and `--subdomain-enum.domain` are empty. | Name-based web vhosts and AD DNS checks need a name; redirect hostnames are only reported. | After the first pass, add the scoped name to `/etc/hosts` yourself and rerun with `--vhost-enum.hostname NAME` (web) or `--global.domain corp.local` (AD set). Manual fallback: `ffuf -H "Host: FUZZ.NAME"` from the Web card. |
 | **No offline exploit lookup of discovered versions.** | Version → public exploit is the most common standalone foothold route. | **Added:** the `searchsploit-versions` Report plugin writes `scans/_searchsploit_versions.txt` per target from AutoRecon's own Nmap XML. Fallback: `searchsploit --disable-colour --nmap results/IP/scans/xml/_full_tcp_nmap.xml`. |
@@ -220,7 +220,7 @@ Writes Hydra/Medusa FTP credential-guessing suggestions; it does not run them.
 
 **Fallback:** Validate one known authorized credential manually with the protocol client. Only plan credential guessing after reviewing scope, policy and lockout behavior.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-ftp.py` · SHA-256 `310420d5bc3958ca9c31566af5213aeb4d586ac4f20959dd2e903667b2c761ed`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-ftp.py` · SHA-256 `bb9b3682d7444db4f800751eb9d7de2704e8ed9879f6efc72599b9ff7dce5e8d`
 
 ### Bruteforce HTTP (`bruteforce-http`)
 
@@ -236,7 +236,7 @@ Writes HTTP authentication/form guessing examples requiring manual adaptation; i
 
 **Fallback:** Validate one known authorized credential manually with the protocol client. Only plan credential guessing after reviewing scope, policy and lockout behavior.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-http.py` · SHA-256 `305649daa5ac61245676907312ded1b6f2caaa7a200fc786c69b92986dd125b6`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-http.py` · SHA-256 `50286ba376530a2fa99e4db2fc9c6b5b633a377c18a1ff1fa718d309add48548`
 
 ### Bruteforce RDP (`bruteforce-rdp`)
 
@@ -252,7 +252,7 @@ Writes Hydra/Medusa RDP credential-guessing suggestions; it does not run them.
 
 **Fallback:** Validate one known authorized credential manually with the protocol client. Only plan credential guessing after reviewing scope, policy and lockout behavior.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-rdp.py` · SHA-256 `c5174ff2c0dfd11136230cfc1b1496c385e243d0191ee3638e281e13457c22a5`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-rdp.py` · SHA-256 `b86eecebd9ec749d6210c35fe74b6d414aef876175dee50cc5f6e95aef19bf63`
 
 ### Bruteforce SMB (`bruteforce-smb`)
 
@@ -268,7 +268,7 @@ Writes a legacy CrackMapExec SMB guessing command; it does not run it.
 
 **Fallback:** Validate one known authorized credential manually with the protocol client. Only plan credential guessing after reviewing scope, policy and lockout behavior.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-smb.py` · SHA-256 `98e3c39a0f2420cf51e9ec52a368453fb89dda99307b6e4d75062bcdb48d0ab9`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-smb.py` · SHA-256 `f080b7efd8fd0cc5b2cd571e11e2e3efb116a7da83f44b49163e02393fd3fe23`
 
 ### Bruteforce SSH (`bruteforce-ssh`)
 
@@ -284,7 +284,7 @@ Writes Hydra/Medusa SSH guessing suggestions; it does not run them.
 
 **Fallback:** Validate one known authorized credential manually with the protocol client. Only plan credential guessing after reviewing scope, policy and lockout behavior.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-ssh.py` · SHA-256 `82849dfcaee2ab11166f97f4a6c1b322074722afea4f45e6958e9fad75d4ff7d`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/bruteforce-ssh.py` · SHA-256 `e2467a3877ad0184727d00e8344b6bc861a43fd0331441bfe5d867bb379367c6`
 
 ### Known Security (`known-security`)
 
@@ -302,7 +302,7 @@ curl -sSikf {http_scheme}://{addressv6}:{port}/.well-known/security.txt
 
 **Fallback:** Use curl manually on /.well-known/security.txt or inspect it in the browser.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/curl-known-security.py` · SHA-256 `2eacda29f4d1e50b0f4d5d6d681edee69a5b6b5bcdf7f5a6dbefc62545551036`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/curl-known-security.py` · SHA-256 `e605e63a86c8a4c40b06a602def1ee388a7885a6713e0a790e92ec60b74089cd`
 
 ### Curl Robots (`curl-robots`)
 
@@ -320,7 +320,7 @@ curl -sSikf {http_scheme}://{addressv6}:{port}/robots.txt
 
 **Fallback:** Use curl manually on /robots.txt; treat entries as clues, not authorization.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/curl-robots.py` · SHA-256 `8fb7afeefe65b74135d3efbdd8f74fc2c953efe8b460734f4732c7fd09ecc71a`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/curl-robots.py` · SHA-256 `55f943d487b70a5956a469bafd55018d4ac68372a009da7edba9a9ca36954ba1`
 
 ### Curl (`curl`)
 
@@ -362,7 +362,7 @@ Runs the selected web-content discovery tool against wordlist paths and extensio
 
 **Fallback:** Use a single familiar ffuf, Gobuster or Feroxbuster invocation with a small wordlist, low concurrency and no cross-host redirect following.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/dirbuster.py` · SHA-256 `0a58e9e12aeeebd52775b05ebd8741d866f965388bad23b6d3543f87ba084be7`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/dirbuster.py` · SHA-256 `fb6e46939fd7399051deaf91a9bfe734f281e0fc679d8e3a0bdfceb9987a8107`
 
 ### DNS Reverse Lookup (`dns-reverse-lookup`)
 
@@ -472,7 +472,7 @@ impacket-getArch -target {address}
 
 **Fallback:** Check the known target OS/architecture from existing evidence; RPC architecture alone does not establish OS build.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/get-arch.py` · SHA-256 `26de7e5f16621a8209beee0aca3f431e7b6bb6a821178e18cf513e16af1a1050`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/get-arch.py` · SHA-256 `96db6974cebd6a8c457897cc91dc860db983e629bdd7504217c94bd148cc3d46`
 
 ### LDAP Search (`ldap-search`)
 
@@ -542,7 +542,7 @@ nikto -ask=no -Tuning=x4567890ac -nointeractive -host {http_scheme}://{address}:
 
 **Fallback:** Inspect a chosen URL in Burp Community Repeater or curl; use individually understood checks.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/nikto.py` · SHA-256 `ff110e58dcfb4ae1c01477116f0041edf0c43cbec8f58f518f4af13567945c50`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/nikto.py` · SHA-256 `37921762bd6ea52f3e9f9561d058efa3b7607d2a93af29a19f097bd2f44ef014`
 
 ### Nmap AJP (`nmap-ajp`)
 
@@ -812,7 +812,7 @@ nmap {nmap_extra} -sV -p {port} --script="banner,msrpc-enum,rpc-grind,rpcinfo" -
 
 **Fallback:** Use manual Nmap -sV on the identified port with no scripts first; add only individually reviewed, explicitly named NSE scripts for MSRPC and RPC endpoint.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/nmap-msrpc.py` · SHA-256 `f828039989560c806d265c1005a429881edb8e0b02ea0d00d2dfc74d31e29353`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/nmap-msrpc.py` · SHA-256 `4c5888ba57e6e6c43927cbb07dc8510e0740853d6f0767102b5f3a288ac0d25a`
 
 ### Nmap MSSQL (`nmap-mssql`)
 
@@ -832,7 +832,7 @@ nmap {nmap_extra} -sV -p {port} --script="banner,(ms-sql* or ssl*) and not (expl
 
 **Fallback:** Use manual Nmap -sV on the identified port with no scripts first; add only individually reviewed, explicitly named NSE scripts for Microsoft SQL Server and TLS with sa/sa credentials.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/nmap-mssql.py` · SHA-256 `7f64e8f55071dc0a79d54202370eff4bcc5dacf19cd302d76e179fb5fd544c00`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/nmap-mssql.py` · SHA-256 `b466e527a0b6d5aa95d15cbd722a5d3085fa3aa7d5d61de521010e2345fd7d32`
 
 ### Nmap Multicast DNS (`nmap-multicast-dns`)
 
@@ -1276,15 +1276,13 @@ Scans all TCP ports (or the explicitly supplied TCP list) with service detection
 
 **Automatic behavior (source templates; not copy-paste commands):**
 
-```text
-'nmap {nmap_extra} -sV -sC --version-all' + traceroute_os + ' -p- -oN "{scandir}/_full_tcp_nmap.txt" -oX "{scandir}/xml/_full_tcp_nmap.xml" {address}' / 'nmap {nmap_extra} -sV -sC --version-all' + traceroute_os + ' -p ' + target.ports['tcp'] + ' -oN "{scandir}/_full_tcp_nmap.txt" -oX "{scandir}/xml/_full_tcp_nmap.xml" {address}' / ('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman' / ('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman'
-```
+The Nmap TCP scan runs as shown in the plugin source. For HTTP on 5985/5986, an asynchronous curl GET to `/wsman` uses a 3-second connection limit and 10-second total limit; HTTP 401 or 405 identifies a possible WinRM listener. No POST is sent.
 
 **Cautions:** Includes -sC or -A, which enables default NSE scripts. All installed port plugins do this; choosing safer service plugins alone does not remove this execution path. Use manual discovery without NSE as fallback.
 
 **Fallback:** Use manual Nmap TCP connect discovery (-sT -p-) and separate -sV on confirmed ports, without -sC or -A; test selected UDP ports separately when authorized.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/portscan-all-tcp-ports.py` · SHA-256 `c2972f718fb5637257f83cecfef4cd808a25dbeb5c7a46375c3b287c2784d42b`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/portscan-all-tcp-ports.py` · SHA-256 `81aefdc176aabf25cbf7ece8e635b0d519bdaf5e8a0629af6aefb07586f7a283`
 
 ### Guess TCP Ports (`guess-tcp-ports`)
 
@@ -1330,15 +1328,13 @@ Scans the common 1000 TCP ports with service detection and default scripts; skip
 
 **Automatic behavior (source templates; not copy-paste commands):**
 
-```text
-'nmap {nmap_extra} -sV -sC --version-all' + traceroute_os + ' -oN "{scandir}/_quick_tcp_nmap.txt" -oX "{scandir}/xml/_quick_tcp_nmap.xml" {address}' / ('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman' / ('https' if service.secure else 'http') + '://' + target.address + ':' + str(service.port) + '/wsman'
-```
+The Nmap top-ports scan runs as shown in the plugin source. For HTTP on 5985/5986, an asynchronous curl GET to `/wsman` uses a 3-second connection limit and 10-second total limit; HTTP 401 or 405 identifies a possible WinRM listener. No POST is sent.
 
 **Cautions:** Includes -sC or -A, which enables default NSE scripts. All installed port plugins do this; choosing safer service plugins alone does not remove this execution path. Use manual discovery without NSE as fallback.
 
 **Fallback:** Use manual Nmap TCP connect discovery (-sT -p-) and separate -sV on confirmed ports, without -sC or -A; test selected UDP ports separately when authorized.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/portscan-top-tcp-ports.py` · SHA-256 `ee969004a261b41b1cd788a3072b12d718d3b5f9d3a5896030bccaca8c312086`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/portscan-top-tcp-ports.py` · SHA-256 `7176b2ad3b722b5878ec1976fbbb7b9f5c09fb90db57571e8a97ed80d61d9681`
 
 ### Redirect Hostname Discovery (`redirect-host-discovery`)
 
@@ -1358,7 +1354,7 @@ url
 
 **Fallback:** Inspect the Location header manually; add a verified scoped hostname to /etc/hosts only when needed.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/redirect-host-discovery.py` · SHA-256 `875b0c8aac49e8e97a143dd8282ed49b3eafc13978c33fce07b3d00e9331c7fa`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/redirect-host-discovery.py` · SHA-256 `a35b9d8d60738faff311cfbf416ceb66b858a7353faef49b7e268d8960d14049`
 
 ### Redis Cli (`redis-cli`)
 
@@ -1390,7 +1386,7 @@ Builds a local CherryTree report from collected output and manual suggestions.
 
 **Fallback:** Use Markdown and the local PDF exporter; raw scan output is not a complete exam report.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-cherrytree.py` · SHA-256 `0e394cb83b4a4ce73a760f374cfac869912411a131ef50b03f93b660a2bf4ff4`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-cherrytree.py` · SHA-256 `9251338ff159bbbaa98ad200dcddf68a1b4775439fcb6365fd054d3ad8a37200`
 
 ### Markdown (`markdown`)
 
@@ -1404,7 +1400,7 @@ Builds a local directory of Markdown notes from collected output, including comm
 
 **Fallback:** Use your target worksheet and exam-support report checker/exporter.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-markdown.py` · SHA-256 `ea4a583c29f1c34a543399b17638628522ff59919716a2e6bf6cf31e4da8695a`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-markdown.py` · SHA-256 `df9eb5ba985d4dbb0190ad9bf5cf313fda22ba90da596255f42015bd6432c50c`
 
 ### Searchsploit Versions (`searchsploit-versions`) — local addition
 
@@ -1418,7 +1414,7 @@ Runs the local `searchsploit --nmap` against each Nmap XML file AutoRecon wrote 
 
 **Fallback:** `searchsploit --disable-colour --nmap results/IP/scans/xml/_full_tcp_nmap.xml`, or `searchsploit PRODUCT VERSION` by hand.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-searchsploit.py` · SHA-256 `530e188b79d1ffc058aee02ac531c9967c1fa3911714a83bbd6f932536b5e9aa`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-searchsploit.py` · SHA-256 `028321d3efd258bfa6c4aa15da44f5a5acc44921b44e3a98a5255399fb943766`
 
 ### rpcclient (`rpcclient`)
 
@@ -1434,7 +1430,7 @@ Writes a null-user RPC client connection suggestion; does not run it.
 
 **Fallback:** Use explicit rpcclient queries or a corresponding LDAP query after confirming access.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/rpcclient.py` · SHA-256 `5a888c8ad74f8fd2ae494e37d461ba5409fdd42a577f78f9ed6ed75043c2b500`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/rpcclient.py` · SHA-256 `161181c9450f3d2192eaa5c070c5ead779ed67e46cd4ddd1131e3e3eded4d098`
 
 ### rpcdump (`rpcdump`)
 
@@ -1452,7 +1448,7 @@ impacket-rpcdump -port {port} {address}
 
 **Fallback:** Use a single reviewed RPC endpoint query or existing service-detection results.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/rpcdump.py` · SHA-256 `ec867a1e9b30a3e52755291dea943209a69cb103d4ce29c907047e22b5b05002`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/rpcdump.py` · SHA-256 `3c3111cabe05dd7f31bb0f95f745935cd53f32ea3cb2b6fddf81537ad45955e7`
 
 ### Rsync List Files (`rsync-list-files`)
 
@@ -1542,7 +1538,7 @@ smbclient -L //{address} -N -I {address} 2>&1
 
 **Fallback:** Use an explicit smbclient share listing, with one known identity if anonymous access fails.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/smbclient.py` · SHA-256 `b538c630f3003f4d404b8f2397b3d8a095d4d6503288826f714b80250643b6f8`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/smbclient.py` · SHA-256 `ef638c5b734c5a6aa098c8c0ddc137a570f8b087970a645b3121d6c35ca6ac7d`
 
 ### SMBMap (`smbmap`)
 
@@ -1560,7 +1556,7 @@ smbmap -H {address} -P {port} 2>&1 / smbmap -u null -p "" -H {address} -P {port}
 
 **Fallback:** Use smbclient -L for listing or nxc smb --shares without write-check/remote-execution options.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/smbmap.py` · SHA-256 `66f13b04648322375be73e8a3ec9bc2569f28d2687c8b14a39e3b37bb03a6dee`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/smbmap.py` · SHA-256 `2b59733fc0a7809e9f4ebd3750bd83a3d09012ac264ebe26ac21042e133982ab`
 
 ### SMTP-User-Enum (`smtp-user-enum`)
 
@@ -1636,7 +1632,7 @@ Uses Gobuster DNS with a configured domain and wordlists to discover subdomains.
 
 **Fallback:** Use dig for known names and a short scoped wordlist; discovered names are not automatically in scope.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/subdomain-enumeration.py` · SHA-256 `40a0d4310c869fb5e566ad0e76e87572db6490af9fbdd95288911c4a1fbef1c3`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/subdomain-enumeration.py` · SHA-256 `a62c4927d364215b1c65bb4e1af467b0ffe247c3da48ff34ae991e5a31f1d711`
 
 ### Virtual Host Enumeration (`vhost-enum`)
 
@@ -1656,7 +1652,7 @@ Measures a random Host-header baseline then fuzzes HTTP Host values with ffuf. S
 
 **Fallback:** Use curl with one Host header or a narrowly scoped ffuf request; compare status, length and body.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/virtual-host-enumeration.py` · SHA-256 `51a150b8eb302d380fb463d35f8c6569f003afcfa66f1fe120c78fd69f38e529`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/virtual-host-enumeration.py` · SHA-256 `406b5a1d2360abe8a904c17c95e65124d15f0a0fa313436ce6c8823d9a40c34a`
 
 ### whatweb (`whatweb`)
 
@@ -1674,7 +1670,7 @@ whatweb --color=never --no-errors -a 3 -v {http_scheme}://{address}:{port} 2>&1
 
 **Fallback:** Inspect headers, HTML and browser developer tools manually.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/whatweb.py` · SHA-256 `59ffb6f81ea4bee98f2f35b034ddea96e69100a17e50533d8f356b3d8f6c9c01`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/whatweb.py` · SHA-256 `e383b4a34aedaad56ee7e633b6c1ed17a727fa9887a96571f1203aa9e7832b28`
 
 ### WinRM Detection (`winrm-detection`)
 
@@ -1690,7 +1686,7 @@ Writes a local WinRM-detection note and manual login/guessing suggestions; the p
 
 **Fallback:** Use a single scoped HTTP /wsman inspection, then one known-account nxc winrm or Evil-WinRM login if authorized.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/winrm-detection.py` · SHA-256 `b537de3523740e1445f5f55499c0df9ffbd15bf52f566e0569a056b3f2509104`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/winrm-detection.py` · SHA-256 `0382ff3c3974c7a9b1d6402368916296dafbe451f9c7a717d93b918320e6a572`
 
 ### WPScan (`wpscan`)
 
@@ -1708,7 +1704,7 @@ Writes an aggressive WordPress enumeration command, optionally using an API toke
 
 **Fallback:** Inspect WordPress paths and version evidence manually in the browser or curl; do not call external APIs automatically.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/wpscan.py` · SHA-256 `f8c97eb7636dd5c0fb4e1c3a43fb352c771bca3aec1500f041241152e7abd1f1`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/wpscan.py` · SHA-256 `c7ea1a7f2d7a68d8061788e5e1917cd12b3353f30e0ec2582bbe0ebaee3661e2`
 
 ## Verification boundaries
 

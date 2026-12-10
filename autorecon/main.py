@@ -19,17 +19,28 @@ from autorecon.targets import Target, Service
 
 VERSION = "2.0.36+super.1"
 
+# The shipped global.toml carries @WORDLISTS@ rather than an absolute path, because AutoRecon
+# expands neither ~ nor $HOME inside a config value. Fill it in while seeding, so a config written
+# here is as usable as one written by install.sh. data_dir is per-user, so a root run gets root's.
+def seed_config_file(name):
+	src = os.path.join(os.path.dirname(os.path.realpath(__file__)), name)
+	with open(src, 'r') as file:
+		text = file.read()
+	text = text.replace('@WORDLISTS@', os.path.join(config['data_dir'], 'wordlists'))
+	with open(os.path.join(config['config_dir'], name), 'w') as file:
+		file.write(text)
+
 if not os.path.exists(config['config_dir']):
 	shutil.rmtree(config['config_dir'], ignore_errors=True, onerror=None)
 	os.makedirs(config['config_dir'], exist_ok=True)
 	open(os.path.join(config['config_dir'], 'VERSION-' + VERSION), 'a').close()
-	shutil.copy(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'config.toml'), os.path.join(config['config_dir'], 'config.toml'))
-	shutil.copy(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'global.toml'), os.path.join(config['config_dir'], 'global.toml'))
+	seed_config_file('config.toml')
+	seed_config_file('global.toml')
 else:
 	if not os.path.exists(os.path.join(config['config_dir'], 'config.toml')):
-		shutil.copy(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'config.toml'), os.path.join(config['config_dir'], 'config.toml'))
+		seed_config_file('config.toml')
 	if not os.path.exists(os.path.join(config['config_dir'], 'global.toml')):
-		shutil.copy(os.path.join(os.path.dirname(os.path.realpath(__file__)), 'global.toml'), os.path.join(config['config_dir'], 'global.toml'))
+		seed_config_file('global.toml')
 	if not os.path.exists(os.path.join(config['config_dir'], 'VERSION-' + VERSION)):
 		warn('It looks like the config in ' + config['config_dir'] + ' is outdated. Please remove the ' + config['config_dir'] + ' directory and re-run AutoRecon to rebuild it.')
 

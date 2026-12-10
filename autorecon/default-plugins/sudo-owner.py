@@ -45,7 +45,7 @@ def output_root():
 	# and when it IS the home folder the sweep would be refused outright, leaving the results
 	# root-owned. Narrow it to the folder this run actually created.
 	name = config.get('results_dir_name') or 'scans'
-	if config.get('single_target') and os.path.isdir(os.path.join(out, name)):
+	if config.get('single_target'):
 		out = os.path.join(out, name)
 	root = os.path.realpath(out)
 	if not os.path.isdir(root):

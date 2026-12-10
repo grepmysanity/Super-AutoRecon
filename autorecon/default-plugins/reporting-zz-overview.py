@@ -101,7 +101,7 @@ class Overview(Report):
 		# With single-target mode the run owns one directory and target.basedir is it (and, under
 		# --only-scans-dir, is the results folder); config['output'] would put this page outside it.
 		outdir = targets[0].basedir if (config['single_target'] and targets) else config['output']
-		rows, all_hosts, all_users, all_emails, hostlines, titles_by_host, builds, reruns = [], {}, {}, {}, [], {}, {}, []
+		rows, all_hosts, all_users, all_emails, hostlines, titles_by_host, builds, reruns, lockouts = [], {}, {}, {}, [], {}, {}, [], []
 		for t in targets:
 			sd, base = t.scandir, t.basedir   # basedir, not scandir's parent: the two are the same directory under --only-scans-dir
 			if not os.path.isdir(sd):
@@ -112,6 +112,7 @@ class Overview(Report):
 			role = 'Domain Controller' if ({88, 389} <= tcp or 3268 in tcp) else ('Windows' if 445 in tcp and 135 in tcp else ('Linux/Unix' if 22 in tcp and 445 not in tcp else ''))
 			flags = coverage_flags(base)
 			rows.append((t.address, hname, os_line, role, tcp, udp, web, flags))
+			lockouts.append((t.address, lock))
 			m = re.search(r'build (\d+)', os_line)
 			if m:
 				builds.setdefault(m.group(1), []).append(t.address)
@@ -157,8 +158,7 @@ class Overview(Report):
 			obs.append(f'- Domain controller(s) {", ".join(dcs)} with member host(s) {", ".join(members)}: every local-administrator password or hash recovered on a member must be tested against the DC as the domain Administrator, and every domain credential against every member (see the duress card, block 2).')
 		if len([r for r in rows if r[3] == 'Linux/Unix']) >= 1 and (dcs or members):
 			obs.append('- Mixed Linux and Windows estate: passwords recovered from Linux configuration files are frequently reused for Windows accounts of the same person.')
-		locked = [(r[0], host_facts(os.path.join(outdir, r[0]))[2]) for r in rows]
-		for ip, lock in locked:
+		for ip, lock in lockouts:
 			if lock:
 				obs.append(f'- `{ip}` lockout threshold: {lock}' + (' — no lockout policy' if re.match(r'(?i)none|0$', lock) else ' — keep guesses per account below this per observation window'))
 		L += obs or ['- none beyond the per-target reports']

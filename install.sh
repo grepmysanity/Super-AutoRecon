@@ -20,6 +20,8 @@ DATA="$HOME/.local/share/AutoRecon"
 BIN="$HOME/.local/bin"
 DRY=0
 MODE=install
+# Set in root mode: copies into root's tree must not keep the invoking user's ownership.
+HARDEN=0
 
 for a in "$@"; do
 	case "$a" in
@@ -55,20 +57,31 @@ refresh_plugins() {
 		run rm -rf "$d"
 	fi
 	run mkdir -p "$(dirname "$d")"
-	run cp -a "$SRC/default-plugins" "$d"
+	# Plain cp, not cp -a/-p: this repo lives in the invoking user's home, and preserving ownership
+	# would leave root importing and running files that user owns and can rewrite.
+	run cp -R "$SRC/default-plugins" "$d"
+	harden_tree "$d"
 }
 
 refresh_config() {
 	d=$1
 	step "$2" "Configuration -> $d"
 	run mkdir -p "$d"
+	# global.toml ships @WORDLISTS@ rather than an absolute path, because AutoRecon expands neither ~
+	# nor $HOME inside a config value. The real directory goes in here. Comparing the substituted
+	# text, not the repo file, keeps a re-run a no-op when nothing actually changed.
+	TMPC=$(mktemp -d)
 	for n in config.toml global.toml; do
-		if [ -f "$d/$n" ] && ! cmp -s "$SRC/$n" "$d/$n"; then
+		sed "s|@WORDLISTS@|$WORDLISTS|g" "$SRC/$n" > "$TMPC/$n"
+		if [ -f "$d/$n" ] && ! cmp -s "$TMPC/$n" "$d/$n"; then
 			say "backing up the existing $n as $n.bak-$STAMP"
 			run cp -p "$d/$n" "$d/$n.bak-$STAMP"
 		fi
-		run cp -p "$SRC/$n" "$d/$n"
+		run cp "$TMPC/$n" "$d/$n"
 	done
+	rm -rf "$TMPC"
+	say "wordlist directory written as $WORDLISTS"
+	harden_tree "$d"
 	# The version stamp is what makes AutoRecon stop warning that this directory is stale.
 	run touch "$d/VERSION-$VERSION"
 }
@@ -77,7 +90,18 @@ refresh_wordlists() {
 	d=$1
 	step "$2" "Wordlists -> $d"
 	run mkdir -p "$d"
-	run cp -p "$SRC"/wordlists/* "$d/"
+	run cp "$SRC"/wordlists/* "$d/"
+	harden_tree "$d"
+}
+
+# In root mode, make everything just copied into root's tree root-owned and not group-writable.
+# cp over a file that already exists keeps the owner it had, so this is also what repairs an
+# install made by an earlier version of this script.
+harden_tree() {
+	[ "$HARDEN" = 1 ] || return 0
+	run chown -R root:root "$1"
+	run chmod -R go-w "$1"
+	say "owned by root, not group-writable"
 }
 
 if [ "$MODE" = root ]; then
@@ -89,6 +113,8 @@ if [ "$MODE" = root ]; then
 	[ "$(id -u)" = 0 ] || { echo "--root needs root: sudo $0 --root" >&2; exit 2; }
 	RCFG=/root/.config/AutoRecon
 	RDATA=/root/.local/share/AutoRecon
+	HARDEN=1
+	WORDLISTS="$RDATA/wordlists"
 
 	step 1 "Finding the AutoRecon root runs"
 	RPKG=$(python3 -c 'import autorecon, os; print(os.path.dirname(autorecon.__file__))' 2>/dev/null || true)
@@ -106,8 +132,17 @@ if [ "$MODE" = root ]; then
 		for f in config.py main.py io.py plugins.py targets.py; do
 			[ -f "$RPKG/$f" ] && run cp -p "$RPKG/$f" "$BK/"
 		done
-		run cp -p "$SRC"/config.py "$SRC"/main.py "$SRC"/io.py "$SRC"/plugins.py "$SRC"/targets.py "$RPKG/"
-		run cp -p "$SRC/config.toml" "$SRC/global.toml" "$RPKG/"
+		# Plain cp, then chown: cp -p here would leave the engine root executes owned by the
+		# invoking user, at this file's mode, inside a world-traversable directory -- that user
+		# could then rewrite what sudo autorecon runs. cp over an existing file keeps its old
+		# owner, so the chown is what matters, not the copy.
+		run cp "$SRC"/config.py "$SRC"/main.py "$SRC"/io.py "$SRC"/plugins.py "$SRC"/targets.py "$RPKG/"
+		run cp "$SRC/config.toml" "$SRC/global.toml" "$RPKG/"
+		for f in config.py main.py io.py plugins.py targets.py config.toml global.toml; do
+			run chown root:root "$RPKG/$f"
+			run chmod 644 "$RPKG/$f"
+		done
+		say "owned by root, mode 644"
 		say "note: on Kali this is a distribution package, so upgrading it reverts these files"
 		say "      re-run this afterwards; check with: sudo autorecon --help | grep results-dir-name"
 	fi
@@ -167,6 +202,8 @@ if [ "$MODE" = uninstall ]; then
 	printf '\nDone.%s\n' "$([ "$DRY" = 1 ] && printf ' (dry run: nothing changed)' || true)"
 	exit 0
 fi
+
+WORDLISTS="$DATA/wordlists"
 
 step 1 "Super-AutoRecon $VERSION via pipx"
 if ! command -v pipx >/dev/null 2>&1; then

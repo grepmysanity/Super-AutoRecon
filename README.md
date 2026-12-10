@@ -32,6 +32,12 @@ autorecon 10.10.10.5          # -> ./Scan_Results/ ; open _triage.md first
 Scanning UDP needs root, and `sudo autorecon` is a separate installation — see
 [Then do the same for root](#then-do-the-same-for-root).
 
+The December 2026 maintenance changes keep the sudo output-ownership pass inside the named results
+folder, replace the TCP scanners' blocking WinRM probe with a bounded asynchronous one, and keep
+lockout notes in the single-target overview. Updating an existing machine is `./install.sh`, then
+`sudo ./install.sh --root` if you use `sudo autorecon` directly, so both contexts load the same
+plugin files.
+
 ## Contents
 
 - [Provenance and licence](#provenance-and-licence)
@@ -141,7 +147,7 @@ instead of a hardcoded `scans/`.
 
 ### 3. A larger plugin set
 
-125 plugin files: **41 that do not exist upstream**, **56 modified upstream plugins**, and 28 shipped
+125 plugin files: **41 that do not exist upstream**, **58 modified upstream plugins**, and 26 shipped
 unchanged. The additions are mostly either enumeration upstream leaves out (RID cycling, a full
 anonymous FTP tree, a paged anonymous LDAP dump, Kerberos user enumeration, SNMP walks with
 non-`public` communities, content-verified sensitive-file checks, ident ownership lookups) or report
@@ -280,7 +286,7 @@ credentials.
 
 ## Plugin catalogue
 
-125 plugin files: **41 that do not exist upstream**, **56 modified** upstream plugins, and **28
+125 plugin files: **41 that do not exist upstream**, **58 modified** upstream plugins, and **26
 shipped byte-identical**. The full table — every plugin's name, slug and tags, and what changed in
 each modified one — is in **[docs/PLUGINS.md](docs/PLUGINS.md)**.
 
@@ -362,7 +368,7 @@ open. It was written for one workstation, so it names absolute paths that will n
 ## Credits
 
 - **[AutoRecon](https://github.com/Tib3rius/AutoRecon)** — Tib3rius. GPLv3. The scanning engine,
-  plugin API, and the 28 plugins shipped here unchanged plus the 56 these modify.
+  plugin API, and the 26 plugins shipped here unchanged plus the 58 these modify.
 - **[SecLists](https://github.com/danielmiessler/SecLists)** — Daniel Miessler and contributors, MIT.
   `autorecon/wordlists/darkweb2017-top100.txt` is the first 100 lines of its darkweb2017 password list; the
   configuration points at SecLists paths for everything else.

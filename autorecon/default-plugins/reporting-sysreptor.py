@@ -1089,7 +1089,7 @@ class SysreptorReport(Report):
 				for slug, artifact in (
 					('triage-summary', os.path.join(base, '_triage.md')),
 					('names-harvest', os.path.join(base, '_names.md')),
-					('engagement-overview', os.path.join(config['output'], '_overview.md')),
+					('engagement-overview', os.path.join(base if config['single_target'] else config['output'], '_overview.md')),
 					('sysreptor-overview', os.path.join(base, '_sysreptor.json')),
 				):
 					plugin = target.autorecon.plugins.get(slug)

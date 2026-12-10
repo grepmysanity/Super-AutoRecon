@@ -8,7 +8,7 @@ Back to the [README](../README.md).
 
 ---
 
-Counts: 125 files total — 41 new, 56 modified from upstream, 28 byte-identical to upstream.
+Counts: 125 files total — 41 new, 58 modified from upstream, 26 byte-identical to upstream.
 
 ### Plugins that do not exist upstream (41)
 
@@ -56,7 +56,7 @@ Counts: 125 files total — 41 new, 56 modified from upstream, 28 byte-identical
 | `web-screenshot.py` | ServiceScan | Web Screenshot | `web-screenshot` | `default`, `http`, `local-addition`, `safe`, `screenshot` |
 | `wordpress-enum.py` | ServiceScan | WordPress Enumeration (wpscan, no brute force) | `wordpress-enum` | `default`, `http`, `local-addition`, `long`, `safe` |
 
-### Upstream plugins changed here (56)
+### Upstream plugins changed here (58)
 
 | File | Kind | Plugin name | Slug | Tags |
 |---|---|---|---|---|
@@ -73,6 +73,8 @@ Counts: 125 files total — 41 new, 56 modified from upstream, 28 byte-identical
 | `lookup-sid.py` | ServiceScan | lookupsid | — | `active-directory`, `default`, `safe` |
 | `nbtscan.py` | ServiceScan | nbtscan | — | `active-directory`, `default`, `netbios`, `safe` |
 | `nikto.py` | ServiceScan | nikto | — | `default`, `http`, `long`, `safe` |
+| `portscan-all-tcp-ports.py` | PortScan | All TCP Ports | `all-tcp-ports` | `default`, `default-port-scan`, `long` |
+| `portscan-top-tcp-ports.py` | PortScan | Top TCP Ports | `top-tcp-ports` | `default`, `default-port-scan` |
 | `nmap-ajp.py` | ServiceScan | Nmap AJP | — | `ajp`, `default`, `safe` |
 | `nmap-cassandra.py` | ServiceScan | Nmap Cassandra | — | `cassandra`, `default`, `safe` |
 | `nmap-cups.py` | ServiceScan | Nmap CUPS | — | `cups`, `default`, `safe` |
@@ -117,6 +119,6 @@ Counts: 125 files total — 41 new, 56 modified from upstream, 28 byte-identical
 | `winrm-detection.py` | ServiceScan | WinRM Detection | — | `default`, `safe`, `winrm` |
 | `wpscan.py` | ServiceScan | WPScan | — | `default`, `http`, `safe` |
 
-### Upstream plugins shipped unchanged (28)
+### Upstream plugins shipped unchanged (26)
 
-`__init__.py`, `curl.py`, `dns-reverse-lookup.py`, `dns-zone-transfer.py`, `dnsrecon-subdomain-bruteforce.py`, `dnsrecon.py`, `ldap-search.py`, `nmap-distccd.py`, `nmap-finger.py`, `nmap-irc.py`, `nmap-nntp.py`, `nmap-redis.py`, `nmap-telnet.py`, `onesixtyone.py`, `oracle-odat.py`, `oracle-patator.py`, `oracle-scanner.py`, `oracle-tnscmd.py`, `portscan-all-tcp-ports.py`, `portscan-guess-tcp-ports.py`, `portscan-top-100-udp-ports.py`, `portscan-top-tcp-ports.py`, `redis-cli.py`, `rsync-list-files.py`, `showmount.py`, `sipvicious.py`, `smtp-user-enum.py`, `sslscan.py`
+`__init__.py`, `curl.py`, `dns-reverse-lookup.py`, `dns-zone-transfer.py`, `dnsrecon-subdomain-bruteforce.py`, `dnsrecon.py`, `ldap-search.py`, `nmap-distccd.py`, `nmap-finger.py`, `nmap-irc.py`, `nmap-nntp.py`, `nmap-redis.py`, `nmap-telnet.py`, `onesixtyone.py`, `oracle-odat.py`, `oracle-patator.py`, `oracle-scanner.py`, `oracle-tnscmd.py`, `portscan-guess-tcp-ports.py`, `portscan-top-100-udp-ports.py`, `redis-cli.py`, `rsync-list-files.py`, `showmount.py`, `sipvicious.py`, `smtp-user-enum.py`, `sslscan.py`
