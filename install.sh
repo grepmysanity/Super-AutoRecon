@@ -60,6 +60,9 @@ refresh_plugins() {
 	# Plain cp, not cp -a/-p: this repo lives in the invoking user's home, and preserving ownership
 	# would leave root importing and running files that user owns and can rewrite.
 	run cp -R "$SRC/default-plugins" "$d"
+	# The stamp goes next to the plugins, in the data directory: main.py warns when
+	# <data_dir>/VERSION-<version> is absent, and the config directory is not what it looks at.
+	run touch "$(dirname "$d")/VERSION-$VERSION"
 	harden_tree "$d"
 }
 
@@ -81,9 +84,11 @@ refresh_config() {
 	done
 	rm -rf "$TMPC"
 	say "wordlist directory written as $WORDLISTS"
-	harden_tree "$d"
-	# The version stamp is what makes AutoRecon stop warning that this directory is stale.
+	# main.py checks for a stamp in BOTH trees, separately: <config_dir>/VERSION-<version> for the
+	# .toml files and <data_dir>/VERSION-<version> for the plugins. Missing either one makes it tell
+	# the operator to delete that directory. refresh_plugins writes the other.
 	run touch "$d/VERSION-$VERSION"
+	harden_tree "$d"
 }
 
 refresh_wordlists() {
@@ -117,7 +122,9 @@ if [ "$MODE" = root ]; then
 	WORDLISTS="$RDATA/wordlists"
 
 	step 1 "Finding the AutoRecon root runs"
-	RPKG=$(python3 -c 'import autorecon, os; print(os.path.dirname(autorecon.__file__))' 2>/dev/null || true)
+	# From inside this repository, 'import autorecon' finds ./autorecon rather than root's installed
+	# package, and the engine step would then decide there was nothing to copy. Ask from elsewhere.
+	RPKG=$(cd / && python3 -c 'import autorecon, os; print(os.path.dirname(autorecon.__file__))' 2>/dev/null || true)
 	[ -n "${RPKG:-}" ] && [ -d "$RPKG" ] || { echo "  root has no importable autorecon; install it first" >&2; exit 1; }
 	say "package: $RPKG"
 	say "launcher: $(command -v autorecon || echo '(not on PATH)')"
