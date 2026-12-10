@@ -77,35 +77,37 @@ class VirtualHost(ServiceScan):
 
                 outfile = os.path.join(scandir, f"{protocol}_{port}_{scheme}_{hostname}_vhosts_{name}.txt")
 
-                cmd = [
-                    'ffuf',
-                    '-u', ip_url,
-                    '-H', f'Host: FUZZ.{hostname}',
-                    '-H', 'User-Agent: Vhost Finder',
-                    '-w', wordlist,
-                    '-t', str(self.get_option('threads')),
-                    '-mc', 'all',
-                    '-maxtime', '900',
-                    '-noninteractive',
-                    '-s',
-                ]
+                # service.execute() is what records the command in _commands.log, registers the
+                # process with the engine, and routes a non-zero exit into _errors.log. Driving ffuf
+                # through create_subprocess_exec skipped all three: ffuf's errors went to DEVNULL, so
+                # an empty results file could not be told apart from a missing wordlist or an
+                # unreachable host, and the command could not be cited as the one that found a vhost.
+                cmd = 'ffuf -u {http_scheme}://{addressv6}:{port}/'
+                cmd += ' -H "Host: FUZZ.' + hostname + '"'
+                cmd += ' -H "User-Agent: Vhost Finder"'
+                cmd += ' -w "' + wordlist + '"'
+                cmd += ' -t ' + str(self.get_option('threads'))
+                cmd += ' -mc all -maxtime 900 -noninteractive -s'
 
                 if filter_codes:
-                    cmd += ['-fc', ','.join(filter_codes)]
+                    cmd += ' -fc ' + ','.join(filter_codes)
                 if filter_sizes:
-                    cmd += ['-fs', ','.join(str(s) for s in filter_sizes)]
+                    cmd += ' -fs ' + ','.join(str(s) for s in filter_sizes)
 
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.DEVNULL,
+                # future_outfile tells the reports which file this command produced without handing
+                # the writing to AutoRecon, since the hits are filtered as they stream in.
+                process, stdout, stderr = await service.execute(
+                    cmd, blocking=False, future_outfile=os.path.basename(outfile)
                 )
 
                 with open(outfile, 'w') as f:
-                    async for line in proc.stdout:
-                        hit = line.decode(errors='replace').strip()
+                    while True:
+                        line = await stdout.readline()
+                        if line is None:
+                            break
+                        hit = line.strip()
                         if hit and '#' not in hit:
                             f.write(hit + '\n')
                             f.flush()
 
-                await proc.wait()
+                await process.wait()
