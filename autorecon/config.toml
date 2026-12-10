@@ -23,7 +23,10 @@ results-dir-name = 'Scan_Results'
 # smbmap (-x ipconfig), nmap-distccd (CVE-2004-2687 cmd=id), nmap-irc (backdoor check),
 # nmap-vnc / smb-vulnerabilities (unsafe=1), nmap-rmi (vuln probe). A --exclude-tags on the
 # command line replaces this list, so repeat these if you pass your own.
-exclude-tags = 'smbmap,nmap-distccd,nmap-irc,nmap-vnc,nmap-rmi,smb-vulnerabilities'
+# nmap-oracle added 2026-12-10: it runs oracle-sid-brute, which nmap's own script file declares as
+# categories = {"intrusive", "brute"}, while the plugin calls itself 'safe'. Nothing else in the
+# default set is in nmap's brute category. Enumerate an Oracle TNS listener by hand instead.
+exclude-tags = 'smbmap,nmap-distccd,nmap-irc,nmap-vnc,nmap-rmi,smb-vulnerabilities,nmap-oracle'
 # nmap stays at AutoRecon's stock timing (-T4, no --min-rate) for accuracy (2026-11-05).
 # verbose = 1
 # max-scans = 30
