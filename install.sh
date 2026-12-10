@@ -35,9 +35,18 @@ done
 
 VERSION=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$SRC/main.py")
 [ -n "$VERSION" ] || { echo "cannot read VERSION from $SRC/main.py" >&2; exit 1; }
-STAMP=$(date +%Y-%m-%d)
+STAMP=$(date +%Y-%m-%d-%H%M%S)
 
 say() { printf '  %s\n' "$*"; }
+# A backup path that is not already in use. The stamp carries the time, so two installs on the same
+# day no longer land on one name; the counter covers two inside the same second. Nothing is deleted
+# to make room: --uninstall restores the NEWEST backup, so overwriting the older one threw away the
+# only record of the state before the first install of the day.
+uniq_path() {
+	_p=$1 _i=1
+	while [ -e "$_p" ]; do _p="$1-$_i"; _i=$((_i + 1)); done
+	printf '%s\n' "$_p"
+}
 step() { printf '\n[%s] %s\n' "$1" "$2"; }
 run() {
 	if [ "$DRY" = 1 ]; then printf '  would run: %s\n' "$*"; else "$@"; fi
@@ -51,9 +60,9 @@ refresh_plugins() {
 	step "$2" "Plugins -> $d"
 	say "$(ls -1 "$SRC"/default-plugins/*.py | wc -l | tr -d ' ') files"
 	if [ -d "$d" ]; then
-		say "keeping the current directory as plugins.bak-$STAMP"
-		run rm -rf "$d.bak-$STAMP"
-		run cp -a "$d" "$d.bak-$STAMP"
+		b=$(uniq_path "$d.bak-$STAMP")
+		say "keeping the current directory as $(basename "$b")"
+		run cp -a "$d" "$b"
 		run rm -rf "$d"
 	fi
 	run mkdir -p "$(dirname "$d")"
@@ -77,8 +86,9 @@ refresh_config() {
 	for n in config.toml global.toml; do
 		sed "s|@WORDLISTS@|$WORDLISTS|g" "$SRC/$n" > "$TMPC/$n"
 		if [ -f "$d/$n" ] && ! cmp -s "$TMPC/$n" "$d/$n"; then
-			say "backing up the existing $n as $n.bak-$STAMP"
-			run cp -p "$d/$n" "$d/$n.bak-$STAMP"
+			b=$(uniq_path "$d/$n.bak-$STAMP")
+			say "backing up the existing $n as $(basename "$b")"
+			run cp -p "$d/$n" "$b"
 		fi
 		run cp "$TMPC/$n" "$d/$n"
 	done
@@ -133,7 +143,7 @@ if [ "$MODE" = root ]; then
 	if [ "$RPKG" = "$SRC" ]; then
 		say "root already imports this repository; nothing to copy"
 	else
-		BK="$RDATA/package-backup-$(date +%Y%m%d)"
+		BK=$(uniq_path "$RDATA/package-backup-$STAMP")
 		say "backing the originals up to $BK"
 		run mkdir -p "$BK"
 		for f in config.py main.py io.py plugins.py targets.py; do
@@ -170,7 +180,11 @@ fi
 
 if [ "$MODE" = uninstall ]; then
 	step 1 "Restoring the previous plugins directory, if there is one"
-	b=$(ls -1dt "$DATA"/plugins.bak-* 2>/dev/null | head -1 || true)
+	# Sorted by NAME, not mtime: the directories are copied with cp -a, which preserves the source's
+	# timestamp, so a backup's mtime says when its contents last changed and not when it was taken.
+	# The names end in the stamp, so a lexical sort is chronological, and a legacy date-only name
+	# sorts before the timestamped ones taken the same day, which is the right order for it.
+	b=$(ls -1d "$DATA"/plugins.bak-* 2>/dev/null | sort | tail -1 || true)
 	if [ -n "${b:-}" ]; then
 		say "plugins <- $(basename "$b")"
 		run rm -rf "$DATA/plugins"
@@ -185,7 +199,7 @@ if [ "$MODE" = uninstall ]; then
 
 	step 2 "Restoring the newest config backup, if there is one"
 	for n in config.toml global.toml; do
-		b=$(ls -1t "$CFG/$n".bak-* 2>/dev/null | head -1 || true)
+		b=$(ls -1 "$CFG/$n".bak-* 2>/dev/null | sort | tail -1 || true)
 		if [ -n "${b:-}" ]; then say "$n <- $(basename "$b")"; run cp -p "$b" "$CFG/$n"
 		else say "no backup of $n; leaving it as it is"; fi
 	done
