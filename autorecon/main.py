@@ -1551,6 +1551,19 @@ async def run():
 
 	start_time = time.time()
 
+	# Keyboard control ([s]tatus, Up, Down) needs a terminal. With stdin piped, redirected, closed, or
+	# coming from a wrapper script or cron, termios.tcgetattr below raises
+	#   termios.error: (25, 'Inappropriate ioctl for device')
+	# and the run dies here before a single scan starts. Treat a non-tty stdin as though
+	# --disable-keyboard-control had been passed, so this site and every later one (tty.setcbreak, the
+	# keyboard() task, its cancellation and both terminal-restore paths) stay consistent.
+	try:
+		_stdin_is_tty = sys.stdin is not None and sys.stdin.isatty()
+	except Exception:
+		_stdin_is_tty = False
+	if not config['disable_keyboard_control'] and not _stdin_is_tty:
+		config['disable_keyboard_control'] = True
+
 	if not config['disable_keyboard_control']:
 		terminal_settings = termios.tcgetattr(sys.stdin.fileno())
 
