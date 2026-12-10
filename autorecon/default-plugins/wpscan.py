@@ -11,6 +11,7 @@ class WPScan(ServiceScan):
 		self.add_option('api-token', help='An API Token from wpvulndb.com to help search for more vulnerabilities.')
 		self.match_service_name('^http')
 		self.match_service_name('^nacn_http$', negative_match=True)
+		self.match_port('tcp', [5985, 5986, 47001], negative_match=True)   # WinRM / HTTPAPI: not a web application (2026-11-12)
 
 	def manual(self, service, plugin_was_run):
 		api_token = ''

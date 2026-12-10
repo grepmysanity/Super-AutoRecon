@@ -9,6 +9,7 @@ class GetArch(ServiceScan):
 
 	def configure(self):
 		self.match_service_name(['^msrpc'])
+		self.match_port('tcp', list(range(49152, 65536)), negative_match=True)   # dynamic RPC ports: the port-135 endpoint dump already lists them (2026-11-13)
 		self.match_port('tcp', 135)
 		self.add_pattern(' is ((32|64)-bit)', description='Identified Architecture: {match1}')
 

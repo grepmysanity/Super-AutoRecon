@@ -17,6 +17,7 @@ configurable_keys = [
 	'output',
 	'single_target',
 	'only_scans_dir',
+	'results_dir_name',
 	'no_port_dirs',
 	'heartbeat',
 	'timeout',
@@ -32,6 +33,13 @@ configurable_keys = [
 	'max_plugin_global_instances',
 	'accessible',
 	'verbose'
+]
+
+# Booleans that also get a --no- form on the command line, so a value set in config.toml can be
+# turned off for one run. Stock AutoRecon makes every boolean store_true, which cannot be cleared.
+negatable_boolean_keys = [
+	'single_target',
+	'only_scans_dir'
 ]
 
 configurable_boolean_keys = [
@@ -63,6 +71,7 @@ config = {
 	'output': 'results',
 	'single_target': False,
 	'only_scans_dir': False,
+	'results_dir_name': 'scans',
 	'no_port_dirs': False,
 	'heartbeat': 60,
 	'timeout': None,

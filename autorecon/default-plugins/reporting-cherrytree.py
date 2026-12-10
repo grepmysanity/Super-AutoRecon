@@ -35,7 +35,7 @@ class CherryTree(Report):
 								for filename in files:
 									if filename in command[0] or (command[1] is not None and filename == command[1]) or (command[2] is not None and filename == command[2]):
 										output.writelines('\n\n' + escape(filename) + ':\n\n')
-										with open(filename, 'r') as file:
+										with open(filename, 'r', errors='replace') as file:
 											output.writelines(escape(file.read()) + '\n')
 								output.writelines('</rich_text>\n')
 							output.writelines('</node>\n')
@@ -52,7 +52,7 @@ class CherryTree(Report):
 									for filename in files:
 										if filename in command[0] or (command[1] is not None and filename == command[1]) or (command[2] is not None and filename == command[2]):
 											output.writelines('\n\n' + escape(filename) + ':\n\n')
-											with open(filename, 'r') as file:
+											with open(filename, 'r', errors='replace') as file:
 												output.writelines(escape(file.read()) + '\n')
 									output.writelines('</rich_text>\n')
 								output.writelines('</node>\n')
@@ -62,28 +62,28 @@ class CherryTree(Report):
 				manual_commands = os.path.join(target.scandir, '_manual_commands.txt')
 				if os.path.isfile(manual_commands):
 					output.writelines('<node name="Manual Commands" custom_icon_id="22">\n')
-					with open(manual_commands, 'r') as file:
+					with open(manual_commands, 'r', errors='replace') as file:
 						output.writelines('<rich_text>' + escape(file.read()) + '</rich_text>\n')
 					output.writelines('</node>\n')
 
 				patterns = os.path.join(target.scandir, '_patterns.log')
 				if os.path.isfile(patterns):
 					output.writelines('<node name="Patterns" custom_icon_id="10">\n')
-					with open(patterns, 'r') as file:
+					with open(patterns, 'r', errors='replace') as file:
 						output.writelines('<rich_text>' + escape(file.read()) + '</rich_text>\n')
 					output.writelines('</node>\n')
 
 				commands = os.path.join(target.scandir, '_commands.log')
 				if os.path.isfile(commands):
 					output.writelines('<node name="Commands" custom_icon_id="21">\n')
-					with open(commands, 'r') as file:
+					with open(commands, 'r', errors='replace') as file:
 						output.writelines('<rich_text>' + escape(file.read()) + '</rich_text>\n')
 					output.writelines('</node>\n')
 
 				errors = os.path.join(target.scandir, '_errors.log')
 				if os.path.isfile(errors):
 					output.writelines('<node name="Errors" custom_icon_id="57">\n')
-					with open(errors, 'r') as file:
+					with open(errors, 'r', errors='replace') as file:
 						output.writelines('<rich_text>' + escape(file.read()) + '</rich_text>\n')
 					output.writelines('</node>\n')
 				output.writelines('</node>\n')

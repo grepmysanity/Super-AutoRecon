@@ -1,0 +1,223 @@
+#!/bin/sh
+# install.sh — put Super-AutoRecon on a machine, or take it off again.
+#
+#   ./install.sh                   install or update, for the account running it
+#   ./install.sh --dry-run         print every step, change nothing
+#   ./install.sh --uninstall       restore config backups and remove what this repo installed
+#   sudo ./install.sh --root       do the same for root, so `sudo autorecon` runs this code too
+#
+# The engine, the plugin set, the configuration and the wordlist all live in this repository, so
+# there is no upstream download and no patch to apply. This script installs the package, refreshes
+# the per-user plugin and config directories (AutoRecon only seeds those when they are absent, so an
+# existing install would otherwise keep its old plugins), and puts the launcher, the ident helper and
+# the SysReptor commands on PATH. Nothing here needs root.
+set -eu
+
+REPO=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SRC="$REPO/autorecon"
+CFG="$HOME/.config/AutoRecon"
+DATA="$HOME/.local/share/AutoRecon"
+BIN="$HOME/.local/bin"
+DRY=0
+MODE=install
+
+for a in "$@"; do
+	case "$a" in
+		--dry-run) DRY=1 ;;
+		--uninstall) MODE=uninstall ;;
+		--root) MODE=root ;;
+		-h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+		*) echo "unknown option: $a" >&2; exit 2 ;;
+	esac
+done
+
+VERSION=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' "$SRC/main.py")
+[ -n "$VERSION" ] || { echo "cannot read VERSION from $SRC/main.py" >&2; exit 1; }
+STAMP=$(date +%Y-%m-%d)
+
+say() { printf '  %s\n' "$*"; }
+step() { printf '\n[%s] %s\n' "$1" "$2"; }
+run() {
+	if [ "$DRY" = 1 ]; then printf '  would run: %s\n' "$*"; else "$@"; fi
+}
+
+# Refresh a per-user directory from the repository. AutoRecon seeds $DATA/plugins and the two .toml
+# files only when they do not exist yet, so an install that already has them would never see this
+# repository's versions. Anything replaced is kept beside it as .bak-<date>.
+refresh_plugins() {
+	d=$1
+	step "$2" "Plugins -> $d"
+	say "$(ls -1 "$SRC"/default-plugins/*.py | wc -l | tr -d ' ') files"
+	if [ -d "$d" ]; then
+		say "keeping the current directory as plugins.bak-$STAMP"
+		run rm -rf "$d.bak-$STAMP"
+		run cp -a "$d" "$d.bak-$STAMP"
+		run rm -rf "$d"
+	fi
+	run mkdir -p "$(dirname "$d")"
+	run cp -a "$SRC/default-plugins" "$d"
+}
+
+refresh_config() {
+	d=$1
+	step "$2" "Configuration -> $d"
+	run mkdir -p "$d"
+	for n in config.toml global.toml; do
+		if [ -f "$d/$n" ] && ! cmp -s "$SRC/$n" "$d/$n"; then
+			say "backing up the existing $n as $n.bak-$STAMP"
+			run cp -p "$d/$n" "$d/$n.bak-$STAMP"
+		fi
+		run cp -p "$SRC/$n" "$d/$n"
+	done
+	# The version stamp is what makes AutoRecon stop warning that this directory is stale.
+	run touch "$d/VERSION-$VERSION"
+}
+
+refresh_wordlists() {
+	d=$1
+	step "$2" "Wordlists -> $d"
+	run mkdir -p "$d"
+	run cp -p "$SRC"/wordlists/* "$d/"
+}
+
+if [ "$MODE" = root ]; then
+	# AutoRecon only scans UDP as root, so `sudo autorecon` is effectively a second installation:
+	# root has its own config, its own plugins directory, and on Kali its own copy of the package
+	# under /usr/lib/python3/dist-packages. Without this step `autorecon` and `sudo autorecon`
+	# disagree about the output layout, and root's config alone is worse than neither — the stock
+	# code ignores results-dir-name and leaves basedir where it was, scattering the report files.
+	[ "$(id -u)" = 0 ] || { echo "--root needs root: sudo $0 --root" >&2; exit 2; }
+	RCFG=/root/.config/AutoRecon
+	RDATA=/root/.local/share/AutoRecon
+
+	step 1 "Finding the AutoRecon root runs"
+	RPKG=$(python3 -c 'import autorecon, os; print(os.path.dirname(autorecon.__file__))' 2>/dev/null || true)
+	[ -n "${RPKG:-}" ] && [ -d "$RPKG" ] || { echo "  root has no importable autorecon; install it first" >&2; exit 1; }
+	say "package: $RPKG"
+	say "launcher: $(command -v autorecon || echo '(not on PATH)')"
+
+	step 2 "Engine -> $RPKG"
+	if [ "$RPKG" = "$SRC" ]; then
+		say "root already imports this repository; nothing to copy"
+	else
+		BK="$RDATA/package-backup-$(date +%Y%m%d)"
+		say "backing the originals up to $BK"
+		run mkdir -p "$BK"
+		for f in config.py main.py io.py plugins.py targets.py; do
+			[ -f "$RPKG/$f" ] && run cp -p "$RPKG/$f" "$BK/"
+		done
+		run cp -p "$SRC"/config.py "$SRC"/main.py "$SRC"/io.py "$SRC"/plugins.py "$SRC"/targets.py "$RPKG/"
+		run cp -p "$SRC/config.toml" "$SRC/global.toml" "$RPKG/"
+		say "note: on Kali this is a distribution package, so upgrading it reverts these files"
+		say "      re-run this afterwards; check with: sudo autorecon --help | grep results-dir-name"
+	fi
+
+	refresh_plugins "$RDATA/plugins" 3
+	refresh_config "$RCFG" 4
+	refresh_wordlists "$RDATA/wordlists" 5
+
+	if [ "$DRY" = 1 ]; then
+		printf '\nDry run only; nothing changed.\n'
+	else
+		printf '\nDone. sudo autorecon now runs the same code, plugins and layout.\n'
+		printf 'Check it:  sudo autorecon --help | grep -c results-dir-name\n'
+		printf '           diff <(autorecon --list) <(sudo autorecon --list)\n'
+	fi
+	exit 0
+fi
+
+if [ "$MODE" = uninstall ]; then
+	step 1 "Restoring the previous plugins directory, if there is one"
+	b=$(ls -1dt "$DATA"/plugins.bak-* 2>/dev/null | head -1 || true)
+	if [ -n "${b:-}" ]; then
+		say "plugins <- $(basename "$b")"
+		run rm -rf "$DATA/plugins"
+		run cp -a "$b" "$DATA/plugins"
+	else
+		say "no backup of the plugins directory; removing the files this repo installed"
+		for f in "$SRC"/default-plugins/*.py; do
+			t="$DATA/plugins/$(basename "$f")"
+			[ -f "$t" ] && run rm -f "$t"
+		done
+	fi
+
+	step 2 "Restoring the newest config backup, if there is one"
+	for n in config.toml global.toml; do
+		b=$(ls -1t "$CFG/$n".bak-* 2>/dev/null | head -1 || true)
+		if [ -n "${b:-}" ]; then say "$n <- $(basename "$b")"; run cp -p "$b" "$CFG/$n"
+		else say "no backup of $n; leaving it as it is"; fi
+	done
+
+	step 3 "Removing the launcher, helper, wordlist and SysReptor commands"
+	for t in "$BIN/autorecon-exam" "$BIN/ident-query" "$DATA/wordlists/darkweb2017-top100.txt" \
+	         "$BIN/sysreptor-push" "$BIN/sysreptor-start" "$BIN/sysreptor-stop"; do
+		[ -f "$t" ] && run rm -f "$t"
+	done
+
+	SRD="${SYSREPTOR_DEPLOY:-$HOME/sysreptor/deploy}"
+	if [ -d "$SRD/custom_plugins/autoreconimport" ]; then
+		step 4 "Removing the SysReptor plugin from $SRD/custom_plugins"
+		run rm -rf "$SRD/custom_plugins/autoreconimport"
+		say "your docker-compose.override.yml is left as it is; delete it to unset PLUGIN_DIRS"
+		say "your stored API token in ~/.config/sysreptor-push is left alone too"
+	fi
+
+	step 5 "Super-AutoRecon itself is left alone"
+	say "remove it with: pipx uninstall super-autorecon"
+	printf '\nDone.%s\n' "$([ "$DRY" = 1 ] && printf ' (dry run: nothing changed)' || true)"
+	exit 0
+fi
+
+step 1 "Super-AutoRecon $VERSION via pipx"
+if ! command -v pipx >/dev/null 2>&1; then
+	echo "  pipx is not on PATH; install it first (apt install pipx)" >&2
+	exit 1
+fi
+if pipx list --short 2>/dev/null | awk '$1=="autorecon"{found=1} END{exit !found}'; then
+	say "pipx has upstream 'autorecon' installed; it provides the same 'autorecon' command"
+	say "remove it first so the two do not fight over ~/.local/bin/autorecon:"
+	say "  pipx uninstall autorecon"
+	exit 1
+fi
+run pipx install --force "$REPO"
+say "command: $BIN/autorecon"
+
+refresh_plugins "$DATA/plugins" 2
+refresh_config "$CFG" 3
+refresh_wordlists "$DATA/wordlists" 4
+
+step 5 "Launcher and helper -> $BIN"
+run mkdir -p "$BIN"
+run cp -p "$REPO/launchers/autorecon-exam" "$BIN/autorecon-exam"
+run cp -p "$REPO/helpers/ident-query" "$BIN/ident-query"
+run chmod +x "$BIN/autorecon-exam" "$BIN/ident-query"
+case ":$PATH:" in *":$BIN:"*) ;; *) say "note: $BIN is not on your PATH" ;; esac
+
+step 6 "SysReptor add-on (optional)"
+run cp -p "$REPO/sysreptor/bin/sysreptor-push" "$REPO/sysreptor/bin/sysreptor-start" "$REPO/sysreptor/bin/sysreptor-stop" "$BIN/"
+run chmod +x "$BIN/sysreptor-push" "$BIN/sysreptor-start" "$BIN/sysreptor-stop"
+SRD="${SYSREPTOR_DEPLOY:-$HOME/sysreptor/deploy}"
+if [ -d "$SRD" ]; then
+	run mkdir -p "$SRD/custom_plugins/autoreconimport"
+	run cp -R "$REPO/sysreptor/plugin/autoreconimport/." "$SRD/custom_plugins/autoreconimport/"
+	say "plugin -> $SRD/custom_plugins/autoreconimport"
+	if [ -f "$SRD/docker-compose.override.yml" ]; then
+		say "keeping your own docker-compose.override.yml"
+		grep -q custom_plugins "$SRD/docker-compose.override.yml" 2>/dev/null || \
+			say "warning: it has no custom_plugins mount; compare it with sysreptor/docker-compose.override.yml"
+	else
+		run cp -p "$REPO/sysreptor/docker-compose.override.yml" "$SRD/"
+	fi
+	say "restart SysReptor to load it:  sysreptor-start"
+else
+	say "no SysReptor deploy folder at $SRD, so only the commands were installed"
+	say "install SysReptor first, then re-run this, or see sysreptor/README.md"
+fi
+
+if [ "$DRY" = 1 ]; then
+	printf '\nDry run only; nothing changed.\n'
+else
+	printf '\nDone. Check it with:  autorecon --list | head\n'
+	printf 'Then:  mkdir -p ~/lab/TARGET && cd ~/lab/TARGET && autorecon TARGET\n'
+	printf 'Results land in ./Scan_Results — read _triage.md first.\n'
+fi

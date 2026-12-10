@@ -9,6 +9,7 @@ class RPCDump(ServiceScan):
 
 	def configure(self):
 		self.match_service_name(['^msrpc', '^rpcbind', '^erpc', '^ncacn_http$'])
+		self.match_port('tcp', list(range(49152, 65536)), negative_match=True)   # dynamic RPC ports: the port-135 endpoint dump already lists them (2026-11-13)
 		self.match_port('tcp', [135, 139, 443, 445, 593])
 
 	async def run(self, service):

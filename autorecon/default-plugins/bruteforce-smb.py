@@ -8,10 +8,10 @@ class BruteforceSMB(ServiceScan):
 		self.tags = ['default', 'safe', 'active-directory']
 
 	def configure(self):
-		self.match_service('tcp', 445, '^microsoft\-ds')
+		self.match_service('tcp', 445, '^microsoft-ds')
 		self.match_service('tcp', 139, '^netbios')
 
 	def manual(self, service, plugin_was_run):
 		service.add_manual_command('Bruteforce SMB', [
-			'crackmapexec smb {address} --port={port} -u "' + self.get_global('username_wordlist', default='/usr/share/seclists/Usernames/top-usernames-shortlist.txt') + '" -p "' + self.get_global('password_wordlist', default='/usr/share/seclists/Passwords/darkweb2017-top100.txt') + '"'
+			'crackmapexec smb {address} --port={port} -u "' + self.get_global('username_wordlist', default='/usr/share/seclists/Usernames/top-usernames-shortlist.txt') + '" -p "' + self.get_global('password_wordlist', default='/usr/share/seclists/Passwords/Common-Credentials/darkweb2017_top-100.txt') + '"'
 		])

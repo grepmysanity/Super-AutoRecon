@@ -10,6 +10,7 @@ class WhatWeb(ServiceScan):
 	def configure(self):
 		self.match_service_name('^http')
 		self.match_service_name('^nacn_http$', negative_match=True)
+		self.match_port('tcp', [5985, 5986, 47001], negative_match=True)   # WinRM / HTTPAPI: not a web application (2026-11-12)
 
 	async def run(self, service):
 		if service.protocol == 'tcp' and service.target.ipversion == 'IPv4':

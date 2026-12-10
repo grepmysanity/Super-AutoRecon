@@ -44,7 +44,7 @@ class RedirectHostnameDiscovery(ServiceScan):
 							return
 
 						ip = service.target.address
-						with open("/etc/hosts", "r") as hosts_file:
+						with open("/etc/hosts", "r", errors="replace") as hosts_file:
 							for line in hosts_file:
 								parts = line.strip().split()
 								if len(parts) >= 2 and parts[0] == ip and redirect_host in parts[1:]:

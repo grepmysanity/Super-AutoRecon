@@ -33,7 +33,7 @@ class Markdown(Report):
 								for filename in files:
 									if filename in command[0] or (command[1] is not None and filename == command[1]) or (command[2] is not None and filename == command[2]):
 										output.writelines('\n\n[' + filename + '](file://' + filename + '):\n\n')
-										with open(filename, 'r') as file:
+										with open(filename, 'r', errors='replace') as file:
 											output.writelines('```\n' + file.read() + '\n```\n')
 			if target.scans['services']:
 				os.makedirs(os.path.join(report, target.address, 'Services'), exist_ok=True)
@@ -47,29 +47,29 @@ class Markdown(Report):
 									for filename in files:
 										if filename in command[0] or (command[1] is not None and filename == command[1]) or (command[2] is not None and filename == command[2]):
 											output.writelines('\n\n[' + filename + '](file://' + filename + '):\n\n')
-											with open(filename, 'r') as file:
+											with open(filename, 'r', errors='replace') as file:
 												output.writelines('```\n' + file.read() + '\n```\n')
 
 			manual_commands = os.path.join(target.scandir, '_manual_commands.txt')
 			if os.path.isfile(manual_commands):
 				with open(os.path.join(report, target.address, 'Manual Commands' + '.md'), 'w') as output:
-					with open(manual_commands, 'r') as file:
+					with open(manual_commands, 'r', errors='replace') as file:
 						output.writelines('```bash\n' + file.read() + '\n```')
 
 			patterns = os.path.join(target.scandir, '_patterns.log')
 			if os.path.isfile(patterns):
 				with open(os.path.join(report, target.address, 'Patterns' + '.md'), 'w') as output:
-					with open(patterns, 'r') as file:
+					with open(patterns, 'r', errors='replace') as file:
 						output.writelines(file.read())
 
 			commands = os.path.join(target.scandir, '_commands.log')
 			if os.path.isfile(commands):
 				with open(os.path.join(report, target.address, 'Commands' + '.md'), 'w') as output:
-					with open(commands, 'r') as file:
+					with open(commands, 'r', errors='replace') as file:
 						output.writelines('```bash\n' + file.read() + '\n```')
 
 			errors = os.path.join(target.scandir, '_errors.log')
 			if os.path.isfile(errors):
 				with open(os.path.join(report, target.address, 'Errors' + '.md'), 'w') as output:
-					with open(errors, 'r') as file:
+					with open(errors, 'r', errors='replace') as file:
 						output.writelines('```\n' + file.read() + '\n```')

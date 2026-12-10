@@ -1,8 +1,8 @@
 [tool.poetry]
-name = "autorecon"
-version = "2.0.36"
-description = "A multi-threaded network reconnaissance tool which performs automated enumeration of services."
-authors = ["Tib3rius"]
+name = "super-autorecon"
+version = "2.0.36+super.1"
+description = "Super-AutoRecon: AutoRecon by Tib3rius, tuned for OSCP-style enumeration -- a larger plugin set, a flat one-folder output layout and report pages built for reading under time pressure."
+authors = ["Tib3rius", "grepmysanity"]
 license = "GNU GPL v3"
 exclude = ["autorecon.py"]
 packages = [

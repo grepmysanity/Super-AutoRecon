@@ -12,12 +12,12 @@ except ModuleNotFoundError:
 
 colorama.init()
 
-from autorecon.config import config, configurable_keys, configurable_boolean_keys
+from autorecon.config import config, configurable_keys, configurable_boolean_keys, negatable_boolean_keys
 from autorecon.io import slugify, e, fformat, cprint, debug, info, warn, error, fail, CommandStreamReader
 from autorecon.plugins import Pattern, PortScan, ServiceScan, Report, AutoRecon
 from autorecon.targets import Target, Service
 
-VERSION = "2.0.36"
+VERSION = "2.0.36+super.1"
 
 if not os.path.exists(config['config_dir']):
 	shutil.rmtree(config['config_dir'], ignore_errors=True, onerror=None)
@@ -480,7 +480,7 @@ async def scan_target(target):
 
 	target.basedir = basedir
 
-	scandir = os.path.join(basedir, 'scans')
+	scandir = os.path.join(basedir, config['results_dir_name'])
 	target.scandir = scandir
 	os.makedirs(scandir, exist_ok=True)
 
@@ -496,15 +496,23 @@ async def scan_target(target):
 		reportdir = os.path.join(basedir, 'report')
 		os.makedirs(reportdir, exist_ok=True)
 
-		open(os.path.join(reportdir, 'local.txt'), 'a').close()
-		open(os.path.join(reportdir, 'proof.txt'), 'a').close()
-
 		screenshotdir = os.path.join(reportdir, 'screenshots')
 		os.makedirs(screenshotdir, exist_ok=True)
 	else:
 		reportdir = scandir
+		# One directory means one directory. Report plugins that write to basedir (_triage.md,
+		# _coverage.md, the SysReptor files) would otherwise drop them beside the results folder
+		# rather than in it, which is the layout this flag exists to avoid.
+		basedir = scandir
+		target.basedir = basedir
 
 	target.reportdir = reportdir
+
+	# The report placeholders follow reportdir rather than sitting inside the branch above, so that
+	# --only-scans-dir puts them beside the scans instead of dropping them. The reporting plugins
+	# already write report.md / report.xml.ctd to reportdir, so everything report-ish lands together.
+	open(os.path.join(reportdir, 'local.txt'), 'a').close()
+	open(os.path.join(reportdir, 'proof.txt'), 'a').close()
 
 	pending = []
 
@@ -608,9 +616,8 @@ async def scan_target(target):
 
 			info('Identified service {bmagenta}' + service.name + '{rst} on {bmagenta}' + service.protocol + '/' + str(service.port) + '{rst} on {byellow}' + target.address + '{rst}', verbosity=1)
 
-			if not config['only_scans_dir']:
-				with open(os.path.join(target.reportdir, 'notes.txt'), 'a') as file:
-					file.writelines('[*] ' + service.name + ' found on ' + service.protocol + '/' + str(service.port) + '.\n\n\n\n')
+			with open(os.path.join(target.reportdir, 'notes.txt'), 'a') as file:
+				file.writelines('[*] ' + service.name + ' found on ' + service.protocol + '/' + str(service.port) + '.\n\n\n\n')
 
 			service.target = target
 
@@ -887,8 +894,9 @@ async def run():
 	parser.add_argument('--add-plugins-dir', action='store', type=str, metavar='PLUGINS_DIR', help='The location of an additional plugins directory to add to the main one. Default: %(default)s')
 	parser.add_argument('-l', '--list', action='store', nargs='?', const='plugins', metavar='TYPE', help='List all plugins or plugins of a specific type. e.g. --list, --list port, --list service')
 	parser.add_argument('-o', '--output', action='store', help='The output directory for results. Default: %(default)s')
-	parser.add_argument('--single-target', action='store_true', help='Only scan a single target. A directory named after the target will not be created. Instead, the directory structure will be created within the output directory. Default: %(default)s')
-	parser.add_argument('--only-scans-dir', action='store_true', help='Only create the "scans" directory for results. Other directories (e.g. exploit, loot, report) will not be created. Default: %(default)s')
+	parser.add_argument('--single-target', action=argparse.BooleanOptionalAction, help='Only scan a single target. A directory named after the target will not be created. Instead, the directory structure will be created within the output directory. Use --no-single-target to scan several targets when config.toml enables this. Default: %(default)s')
+	parser.add_argument('--only-scans-dir', action=argparse.BooleanOptionalAction, help='Only create the results directory (see --results-dir-name). The exploit, loot and report directories are not created, and the report files are written into the results directory instead. Use --no-only-scans-dir for the full tree when config.toml enables this. Default: %(default)s')
+	parser.add_argument('--results-dir-name', action='store', help='Name of the directory holding scan results. Default: %(default)s')
 	parser.add_argument('--no-port-dirs', action='store_true', help='Don\'t create directories for ports (e.g. scans/tcp80, scans/udp53). Instead store all results in the "scans" directory itself. Default: %(default)s')
 	parser.add_argument('--heartbeat', action='store', type=int, help='Specifies the heartbeat interval (in seconds) for scan status messages. Default: %(default)s')
 	parser.add_argument('--timeout', action='store', type=int, help='Specifies the maximum amount of time in minutes that AutoRecon should run for. Default: %(default)s')
@@ -1149,8 +1157,10 @@ async def run():
 	args_dict = vars(args)
 	for key in args_dict:
 		if key in configurable_keys and args_dict[key] is not None:
-			# Special case for booleans
-			if key in configurable_boolean_keys and config[key]:
+			# Special case for booleans: a store_true flag reads as False when absent, which would
+			# wipe out a true set in config.toml. A negatable key instead carries the config.toml
+			# value as its argparse default, so an explicit --no-<key> has to win here.
+			if key in configurable_boolean_keys and key not in negatable_boolean_keys and config[key]:
 				continue
 			config[key] = args_dict[key]
 	autorecon.args = args

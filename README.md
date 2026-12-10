@@ -1,408 +1,371 @@
-> It's like bowling with bumpers. - [@ippsec](https://twitter.com/ippsec)
+# Super-AutoRecon
 
-# AutoRecon
+**An OSCP enumeration setup** — a fork of
+**[AutoRecon](https://github.com/Tib3rius/AutoRecon) 2.0.36 by Tib3rius**, tuned for OSCP-style
+enumeration: a larger plugin set, a flat one-folder output layout, report pages written for reading
+under time pressure, and defaults chosen so that nothing executes code on the target or guesses
+credentials on its own.
 
-AutoRecon is a multi-threaded network reconnaissance tool which performs automated enumeration of services. It is intended as a time-saving tool for use in CTFs and other penetration testing environments (e.g. OSCP). It may also be useful in real-world engagements.
+This repository **is** the scanner. The engine, the 125 plugins, the configuration, the launcher and
+the wordlist all live here, so there is no upstream download and no patch to apply at install time —
+the three core changes are in `autorecon/config.py` and `autorecon/main.py` directly.
 
-The tool works by firstly performing port scans / service detection scans. From those initial results, the tool will launch further enumeration scans of those services using a number of different tools. For example, if HTTP is found, feroxbuster will be launched (as well as many others).
+![licence GPLv3](https://img.shields.io/badge/licence-GPLv3-blue)
+![based on AutoRecon 2.0.36](https://img.shields.io/badge/based%20on%20AutoRecon-2.0.36-informational)
+![version 2.0.36+super.1](https://img.shields.io/badge/version-2.0.36%2Bsuper.1-brightgreen)
+![Kali](https://img.shields.io/badge/tested%20on-Kali-black)
 
-Everything in the tool is highly configurable. The default configuration performs **no automated exploitation** to keep the tool in line with OSCP exam rules. If you wish to add automatic exploit tools to the configuration, you do so at your own risk. The author will not be held responsible for negative actions that result from the mis-use of this tool.
+---
 
-**Disclaimer: While AutoRecon endeavors to perform as much identification and enumeration of services as possible, there is no guarantee that every service will be identified, or that every service will be fully enumerated. Users of AutoRecon (especially students) should perform their own manual enumeration alongside AutoRecon. Do not rely on this tool alone for exams, CTFs, or other engagements.**
+## Quick start
 
-## Origin
+```sh
+git clone https://github.com/grepmysanity/Super-AutoRecon.git
+cd Super-AutoRecon
+./install.sh --dry-run        # prints every step, changes nothing
+./install.sh                  # then do it
 
-AutoRecon was inspired by three tools which the author used during the OSCP labs: [Reconnoitre](https://github.com/codingo/Reconnoitre), [ReconScan](https://github.com/RoliSoft/ReconScan), and [bscan](https://github.com/welchbj/bscan). While all three tools were useful, none of the three alone had the functionality desired. AutoRecon combines the best features of the aforementioned tools while also implementing many new features to help testers with enumeration of multiple targets.
-
-## Features
-
-* Supports multiple targets in the form of IP addresses, IP ranges (CIDR notation), and resolvable hostnames. IPv6 is also supported.
-* Can scan multiple targets concurrently, utilizing multiple processors if they are available.
-* Advanced plugin system allowing for easy creation of new scans.
-* Customizable port scanning plugins for flexibility in your initial scans.
-* Customizable service scanning plugins for further enumeration.
-* Suggested manual follow-up commands for when automation makes little sense.
-* Ability to limit port scanning to a combination of TCP/UDP ports.
-* Ability to skip port scanning phase by supplying information about services which should be open.
-* Global and per-scan pattern matching which highlights and extracts important information from the noise.
-* An intuitive directory structure for results gathering.
-* Full logging of commands that were run, along with errors if they fail.
-* A powerful config file lets you use your favorite settings every time.
-* A tagging system that lets you include or exclude certain plugins.
-* Global and per-target timeouts in case you only have limited time.
-* Four levels of verbosity, controllable by command-line options, and during scans using Up/Down arrows.
-* Colorized output for distinguishing separate pieces of information. Can be turned off for accessibility reasons.
-
-## Installation
-
-There are three ways to install AutoRecon: pipx, pip, and manually. Before installation using any of these methods, certain requirements need to be fulfilled. If you have not refreshed your apt cache recently, run the following command so you are installing the latest available packages:
-
-```bash
-sudo apt update
+mkdir -p ~/lab/10.10.10.5 && cd ~/lab/10.10.10.5
+autorecon 10.10.10.5          # -> ./Scan_Results/ ; open _triage.md first
 ```
 
-### Python 3
+Scanning UDP needs root, and `sudo autorecon` is a separate installation — see
+[Then do the same for root](#then-do-the-same-for-root).
 
-AutoRecon requires the usage of Python 3.8+ and pip, which can be installed on Kali Linux using the following commands:
+## Contents
 
-```bash
-sudo apt install python3
-sudo apt install python3-pip
-```
+- [Provenance and licence](#provenance-and-licence)
+- [Use it only where you are authorised](#use-it-only-where-you-are-authorised)
+- [What is different from upstream AutoRecon](#what-is-different-from-upstream-autorecon)
+- [Install](#install) · [for root](#then-do-the-same-for-root) · [undo](#undo) · [requirements](#requirements)
+- [Using it](#using-it)
+- [Configuration](#configuration)
+- [Plugin catalogue](#plugin-catalogue) — full table in [docs/PLUGINS.md](docs/PLUGINS.md)
+- [SysReptor reporting](#sysreptor-reporting-optional)
+- [Known limitations](#known-limitations)
+- [Repository layout](#repository-layout)
+- [Credits](#credits)
 
-### Supporting Packages
+---
 
-Several commands used in AutoRecon reference the SecLists project, in the directory /usr/share/seclists/. You can either manually download the SecLists project to this directory (https://github.com/danielmiessler/SecLists), or if you are using Kali Linux (**highly recommended**) you can run the following commands:
+## Provenance and licence
 
-```bash
-sudo apt install seclists
-```
+AutoRecon is the work of Tib3rius and is licensed under the **GNU GPL v3**. This repository is a fork
+of it and therefore a derivative work, distributed under the same licence. `LICENSE` is upstream's
+GPLv3 text, unmodified, and upstream's own README is kept at
+[`docs/upstream-README.md`](docs/upstream-README.md).
 
-AutoRecon will still run if you do not install SecLists, though several commands may fail, and some manual commands may not run either.
+- Upstream project: https://github.com/Tib3rius/AutoRecon
+- Upstream version this is based on: **2.0.36**
+- Changes made here are listed below and in `NOTICE.md`, as GPLv3 §5(a) requires.
 
-Additionally the following commands may need to be installed, depending on your OS:
+Nothing in this repository is endorsed by or affiliated with Tib3rius or OffSec. "OSCP" is used only
+to describe the kind of work the configuration is tuned for.
 
-```
-curl
-dnsrecon
-enum4linux
-feroxbuster
-gobuster
-impacket-scripts
-nbtscan
-nikto
-nmap
-onesixtyone
-oscanner
-redis-tools
-smbclient
-smbmap
-snmpwalk
-sslscan
-svwar
-tnscmd10g
-whatweb
-```
+---
 
-On Kali Linux, you can ensure these are all installed using the following commands:
+## Use it only where you are authorised
 
-```bash
-sudo apt install seclists curl dnsrecon enum4linux feroxbuster gobuster impacket-scripts nbtscan nikto nmap onesixtyone oscanner redis-tools smbclient smbmap snmp sslscan sipvicious tnscmd10g whatweb
-```
+Every plugin here sends traffic to the host you name. Run it against machines you own or have written
+permission to test — your own lab, an OffSec exam or practice range, a scoped engagement. The
+configuration cannot tell an authorised host from an unauthorised one; that part is yours.
 
-### Installation Method #1: pipx (Recommended)
+What this setup does and does not do by default:
 
-It is recommended you use `pipx` to install AutoRecon. pipx will install AutoRecon in it's own virtual environment, and make it available in the global context, avoiding conflicting package dependencies and the resulting instability. First, install pipx using the following commands:
+| | |
+|---|---|
+| Does | Port scans, service version detection, safe NSE scripts, directory and vhost discovery, anonymous/null-session checks, LDAP and Kerberos user enumeration, SNMP walks with discovered communities, page screenshots, offline searchsploit lookups |
+| Does **not** | Guess or spray credentials, mount NFS shares, run NSE scripts marked `unsafe`, run exploit or vulnerability-check scripts, execute commands on the target |
 
+The brute-force plugins (`bruteforce-ftp`, `-http`, `-rdp`, `-smb`, `-ssh`) implement only `manual()`:
+they write suggested commands into `_manual_commands.txt` and never run them. The HTTP screenshot
+plugin loads each web start page in Chromium, which follows redirects and may fetch third-party
+assets — check that this is inside your scope.
 
-```bash
-sudo apt install python3-venv
-python3 -m pip install --user pipx
-python3 -m pipx ensurepath
-```
+`config.toml` also excludes six plugins outright, because they execute commands on the target or run
+unsafe probes: `smbmap` (`-x ipconfig`), `nmap-distccd` (CVE-2004-2687, `cmd=id`), `nmap-irc`
+(backdoor check), `nmap-vnc` and `smb-vulnerabilities` (`unsafe=1`), and `nmap-rmi` (vuln probe).
+**A `--exclude-tags` on the command line replaces that list rather than adding to it**, so repeat
+those six if you pass your own.
 
-You will have to re-source your ~/.bashrc or ~/.zshrc file (or open a new tab) after running these commands in order to use pipx.
+`http-auth` (an authenticated re-crawl using a browser cookie) is present but refuses to run: the
+earlier implementation kept session values in its logs and artifacts. The launcher that drove it is
+deliberately not shipped here.
 
-Install AutoRecon using the following command:
+---
 
-```bash
-pipx install git+https://github.com/Tib3rius/AutoRecon.git
-```
+## What is different from upstream AutoRecon
 
-Note that if you want to run AutoRecon using sudo (required for faster SYN scanning and UDP scanning), you have to use _one_ of the following examples:
+### 1. Output: one folder, in the directory you run from
 
-```bash
-sudo env "PATH=$PATH" autorecon [OPTIONS]
-sudo $(which autorecon) [OPTIONS]
-```
-
-### Installation Method #2: pip
-
-Alternatively you can use `pip` to install AutoRecon using the following command:
-
-```bash
-python3 -m pip install git+https://github.com/Tib3rius/AutoRecon.git
-```
-
-Note that if you want to run AutoRecon using sudo (required for faster SYN scanning and UDP scanning), you will have to run the above command as the root user (or using sudo).
-
-Similarly to `pipx`, if installed using `pip` you can run AutoRecon by simply executing `autorecon`.
-
-### Installation Method #3: Manually
-
-If you'd prefer not to use `pip` or `pipx`, you can always still install and execute `autorecon.py` manually as a script. From within the AutoRecon directory, install the dependencies:
-
-```bash
-python3 -m pip install -r requirements.txt
-```
-
-You will then be able to run the `autorecon.py` script:
-
-```bash
-python3 autorecon.py [OPTIONS] 127.0.0.1
-```
-
-## Upgrading
-
-### pipx
-
-Upgrading AutoRecon when it has been installed with pipx is the easiest, and is why the method is recommended. Simply run the following command:
-
-```bash
-pipx upgrade autorecon
-```
-
-### pip
-
-If you've installed AutoRecon using pip, you will first have to uninstall AutoRecon and then re-install using the same install command:
-
-```bash
-python3 -m pip uninstall autorecon
-python3 -m pip install git+https://github.com/Tib3rius/AutoRecon.git
-```
-
-### Manually
-
-If you've installed AutoRecon manually, simply change to the AutoRecon directory and run the following command:
-
-```bash
-git pull
-```
-
-Assuming you did not modify any of the content in the AutoRecon directory, this should pull the latest code from this GitHub repo, after which you can run AutoRecon using the autorecon.py script as per usual.
-
-### Plugins
-
-A plugin update process is in the works. Until then, after upgrading, remove the ~/.local/share/AutoRecon directory and run AutoRecon with any argument to repopulate with the latest files.
-
-## Usage
-
-AutoRecon uses Python 3 specific functionality and does not support Python 2.
+Upstream writes `./results/<target>/{scans,exploit,loot,report}/`. This setup writes a single folder
+in the current directory, holding the scans *and* every report file:
 
 ```
-usage: autorecon [-t TARGET_FILE] [-p PORTS] [-m MAX_SCANS] [-mp MAX_PORT_SCANS] [-c CONFIG_FILE] [-g GLOBAL_FILE] [--tags TAGS]
-                 [--exclude-tags TAGS] [--port-scans PLUGINS] [--service-scans PLUGINS] [--reports PLUGINS] [--plugins-dir PLUGINS_DIR]
-                 [--add-plugins-dir PLUGINS_DIR] [-l [TYPE]] [-o OUTPUT] [--single-target] [--only-scans-dir] [--no-port-dirs]
-                 [--heartbeat HEARTBEAT] [--timeout TIMEOUT] [--target-timeout TARGET_TIMEOUT] [--nmap NMAP | --nmap-append NMAP_APPEND]
-                 [--proxychains] [--disable-sanity-checks] [--disable-keyboard-control] [--force-services SERVICE [SERVICE ...]] [--accessible]
-                 [-v] [--version] [--curl.path VALUE] [--dirbuster.tool {feroxbuster,gobuster,dirsearch,ffuf,dirb}]
-                 [--dirbuster.wordlist VALUE [VALUE ...]] [--dirbuster.threads VALUE] [--dirbuster.ext VALUE]
-                 [--onesixtyone.community-strings VALUE] [--global.username-wordlist VALUE] [--global.password-wordlist VALUE]
-                 [--global.domain VALUE] [-h]
-                 [targets ...]
-
-Network reconnaissance tool to port scan and automatically enumerate services found on multiple targets.
-
-positional arguments:
-  targets               IP addresses (e.g. 10.0.0.1), CIDR notation (e.g. 10.0.0.1/24), or resolvable hostnames (e.g. foo.bar) to scan.
-
-optional arguments:
-  -t TARGET_FILE, --target-file TARGET_FILE
-                        Read targets from file.
-  -p PORTS, --ports PORTS
-                        Comma separated list of ports / port ranges to scan. Specify TCP/UDP ports by prepending list with T:/U: To scan both
-                        TCP/UDP, put port(s) at start or specify B: e.g. 53,T:21-25,80,U:123,B:123. Default: None
-  -m MAX_SCANS, --max-scans MAX_SCANS
-                        The maximum number of concurrent scans to run. Default: 50
-  -mp MAX_PORT_SCANS, --max-port-scans MAX_PORT_SCANS
-                        The maximum number of concurrent port scans to run. Default: 10 (approx 20% of max-scans unless specified)
-  -c CONFIG_FILE, --config CONFIG_FILE
-                        Location of AutoRecon's config file. Default: ~/.config/AutoRecon/config.toml
-  -g GLOBAL_FILE, --global-file GLOBAL_FILE
-                        Location of AutoRecon's global file. Default: ~/.config/AutoRecon/global.toml
-  --tags TAGS           Tags to determine which plugins should be included. Separate tags by a plus symbol (+) to group tags together. Separate
-                        groups with a comma (,) to create multiple groups. For a plugin to be included, it must have all the tags specified in
-                        at least one group. Default: default
-  --exclude-tags TAGS   Tags to determine which plugins should be excluded. Separate tags by a plus symbol (+) to group tags together. Separate
-                        groups with a comma (,) to create multiple groups. For a plugin to be excluded, it must have all the tags specified in
-                        at least one group. Default: None
-  --port-scans PLUGINS  Override --tags / --exclude-tags for the listed PortScan plugins (comma separated). Default: None
-  --service-scans PLUGINS
-                        Override --tags / --exclude-tags for the listed ServiceScan plugins (comma separated). Default: None
-  --reports PLUGINS     Override --tags / --exclude-tags for the listed Report plugins (comma separated). Default: None
-  --plugins-dir PLUGINS_DIR
-                        The location of the plugins directory. Default: ~/.local/share/AutoRecon/plugins
-  --add-plugins-dir PLUGINS_DIR
-                        The location of an additional plugins directory to add to the main one. Default: None
-  -l [TYPE], --list [TYPE]
-                        List all plugins or plugins of a specific type. e.g. --list, --list port, --list service
-  -o OUTPUT, --output OUTPUT
-                        The output directory for results. Default: results
-  --single-target       Only scan a single target. A directory named after the target will not be created. Instead, the directory structure will
-                        be created within the output directory. Default: False
-  --only-scans-dir      Only create the "scans" directory for results. Other directories (e.g. exploit, loot, report) will not be created.
-                        Default: False
-  --no-port-dirs        Don't create directories for ports (e.g. scans/tcp80, scans/udp53). Instead store all results in the "scans" directory
-                        itself. Default: False
-  --heartbeat HEARTBEAT
-                        Specifies the heartbeat interval (in seconds) for scan status messages. Default: 60
-  --timeout TIMEOUT     Specifies the maximum amount of time in minutes that AutoRecon should run for. Default: None
-  --target-timeout TARGET_TIMEOUT
-                        Specifies the maximum amount of time in minutes that a target should be scanned for before abandoning it and moving on.
-                        Default: None
-  --nmap NMAP           Override the {nmap_extra} variable in scans. Default: -vv --reason -Pn -T4
-  --nmap-append NMAP_APPEND
-                        Append to the default {nmap_extra} variable in scans. Default:
-  --proxychains         Use if you are running AutoRecon via proxychains. Default: False
-  --disable-sanity-checks
-                        Disable sanity checks that would otherwise prevent the scans from running. Default: False
-  --disable-keyboard-control
-                        Disables keyboard control ([s]tatus, Up, Down) if you are in SSH or Docker.
-  --force-services SERVICE [SERVICE ...]
-                        A space separated list of services in the following style: tcp/80/http tcp/443/https/secure
-  --accessible          Attempts to make AutoRecon output more accessible to screenreaders. Default: False
-  -v, --verbose         Enable verbose output. Repeat for more verbosity.
-  --version             Prints the AutoRecon version and exits.
-  -h, --help            Show this help message and exit.
-
-plugin arguments:
-  These are optional arguments for certain plugins.
-
-  --curl.path VALUE     The path on the web server to curl. Default: /
-  --dirbuster.tool {feroxbuster,gobuster,dirsearch,ffuf,dirb}
-                        The tool to use for directory busting. Default: feroxbuster
-  --dirbuster.wordlist VALUE [VALUE ...]
-                        The wordlist(s) to use when directory busting. Separate multiple wordlists with spaces. Default: ['/root/.local/share/AutoRecon/wordlists/dirbuster.txt']
-  --dirbuster.threads VALUE
-                        The number of threads to use when directory busting. Default: 10
-  --dirbuster.ext VALUE
-                        The extensions you wish to fuzz (no dot, comma separated). Default: txt,html,php,asp,aspx,jsp
-  --dirbuster.recursive
-                        Enables recursive searching (where available). Warning: This may cause significant increases to scan times. Default: False
-  --dirbuster.extras VALUE
-                        Any extra options you wish to pass to the tool when it runs. e.g. --dirbuster.extras='-s 200,301 --discover-backup'
-  --enum4linux.tool {enum4linux-ng,enum4linux}
-                        The tool to use for doing Windows and Samba enumeration. Default: enum4linux-ng
-  --onesixtyone.community-strings VALUE
-                        The file containing a list of community strings to try. Default: /usr/share/seclists/Discovery/SNMP/common-snmp-community-strings-onesixtyone.txt
-  --redirect-host-discovery.update-hosts
-                        If set, discovered redirect hostnames will be added to /etc/hosts with the target IP
-  --subdomain-enum.domain VALUE
-                        The domain to use as the base domain (e.g. example.com) for subdomain enumeration. Default: None
-  --subdomain-enum.wordlist VALUE [VALUE ...]
-                        The wordlist(s) to use when enumerating subdomains. Separate multiple wordlists with spaces. Default: ['/usr/share/seclists/Discovery/DNS/subdomains-top1million-110000.txt']
-  --subdomain-enum.threads VALUE
-                        The number of threads to use when enumerating subdomains. Default: 10
-  --vhost-enum.hostname VALUE
-                        The hostname to use as the base host (e.g. example.com) for virtual host enumeration. Default: None
-  --vhost-enum.wordlist VALUE [VALUE ...]
-                        The wordlist(s) to use when enumerating virtual hosts. Separate multiple wordlists with spaces. Default: ['/usr/share/seclists/Discovery/DNS/subdomains-top1million-110000.txt']
-  --vhost-enum.threads VALUE
-                        The number of threads to use when enumerating virtual hosts. Default: 10
-  --wpscan.api-token VALUE
-                        An API Token from wpvulndb.com to help search for more vulnerabilities.
-
-global plugin arguments:
-  These are optional arguments that can be used by all plugins.
-
-  --global.username-wordlist VALUE
-                        A wordlist of usernames, useful for bruteforcing. Default: /usr/share/seclists/Usernames/top-usernames-shortlist.txt
-  --global.password-wordlist VALUE
-                        A wordlist of passwords, useful for bruteforcing. Default: /usr/share/seclists/Passwords/darkweb2017-top100.txt
-  --global.domain VALUE
-                        The domain to use (if known). Used for DNS and/or Active Directory. Default: None
+cd ~/lab/10.10.10.5
+autorecon 10.10.10.5
+#  ->  ./Scan_Results/
+#         _triage.md            read this first
+#         _full_tcp_nmap.txt    _patterns.log    _commands.log
+#         notes.txt  local.txt  proof.txt
+#         tcp80/ tcp445/ ...    xml/
 ```
 
-### Verbosity
+Work one box per directory: single-target mode means the run owns the directory it starts in.
 
-AutoRecon supports four levels of verbosity:
+Four settings in `autorecon/config.toml` do it — `output = '.'`, `single-target = true`,
+`only-scans-dir = true`, `results-dir-name = 'Scan_Results'` — and they rest on three changes to
+AutoRecon's core, made directly in `autorecon/config.py` and `autorecon/main.py`:
 
-* (none) Minimal output. AutoRecon will announce when scanning targets starts / ends.
-* (-v) Verbose output. AutoRecon will additionally announce when plugins start running, and report open ports and identified services.
-* (-vv) Very verbose output. AutoRecon will additionally specify the exact commands which are being run by plugins, highlight any patterns which are matched in command output, and announce when plugins end.
-* (-vvv) Very, very verbose output. AutoRecon will output everything. Literally every line from all commands which are currently running. When scanning multiple targets concurrently, this can lead to a ridiculous amount of output. It is not advised to use -vvv unless you absolutely need to see live output from commands.
+- **`--results-dir-name` added** as a configurable key. Default `scans`, so nothing changes unless
+  you set it; upstream hardcodes the name.
+- **`--single-target` and `--only-scans-dir` became negatable**, giving `--no-single-target` and
+  `--no-only-scans-dir`. Upstream declares every boolean `store_true`, so a `true` in `config.toml`
+  can never be cleared for a single run. Anything that depends on the stock tree needs that.
+- **`--only-scans-dir` now collapses `basedir` onto the results folder and keeps the report files.**
+  Upstream silently drops `notes.txt`, `local.txt` and `proof.txt` under that flag; here they are
+  written into the results folder, so one directory really does hold everything.
 
-Note: You can change the verbosity of AutoRecon mid-scan by pressing the up and down arrow keys.
-
-### Results
-
-By default, results will be stored in the ./results directory. A new sub directory is created for every target. The structure of this sub directory is:
+To get upstream's layout back for one run, without editing anything:
 
 ```
-.
-├── exploit/
-├── loot/
-├── report/
-│   ├── local.txt
-│   ├── notes.txt
-│   ├── proof.txt
-│   └── screenshots/
-└── scans/
-	├── _commands.log
-	├── _manual_commands.txt
-	├── tcp80/
-	├── udp53/
-	└── xml/
+autorecon 10.10.10.5 --no-single-target --no-only-scans-dir --results-dir-name scans -o results
 ```
 
-The exploit directory is intended to contain any exploit code you download / write for the target.
+### 2. Report plugins no longer assume where they are
 
-The loot directory is intended to contain any loot (e.g. hashes, interesting files) you find on the target.
+Four report plugins derived the per-target directory as `dirname(scandir)`, which only holds while
+the results folder is nested inside a target folder. They now use `target.basedir`, which is correct
+in either layout, and the paths they print inside the generated pages follow the real folder name
+instead of a hardcoded `scans/`.
 
-The report directory contains some auto-generated files and directories that are useful for reporting:
-* local.txt can be used to store the local.txt flag found on targets.
-* notes.txt should contain a basic template where you can write notes for each service discovered.
-* proof.txt can be used to store the proof.txt flag found on targets.
-* The screenshots directory is intended to contain the screenshots you use to document the exploitation of the target.
+### 3. A larger plugin set
 
-The scans directory is where all results from scans performed by AutoRecon will go. This includes port scans / service detection scans, as well as any service enumeration scans. It also contains two other files:
-* \_commands.log contains a list of every command AutoRecon ran against the target. This is useful if one of the commands fails and you want to run it again with modifications.
-* \_manual_commands.txt contains any commands that are deemed "too dangerous" to run automatically, either because they are too intrusive, require modification based on human analysis, or just work better when there is a human monitoring them.
+125 plugin files: **41 that do not exist upstream**, **56 modified upstream plugins**, and 28 shipped
+unchanged. The additions are mostly either enumeration upstream leaves out (RID cycling, a full
+anonymous FTP tree, a paged anonymous LDAP dump, Kerberos user enumeration, SNMP walks with
+non-`public` communities, content-verified sensitive-file checks, ident ownership lookups) or report
+pages that turn saved output into something readable. See the catalogue below.
 
-By default, directories are created for each open port (e.g. tcp80, udp53) and scan results for the services found on those ports are stored in their respective directories. You can disable this behavior using the --no-port-dirs command line option, and scan results will instead be stored in the scans directory itself.
+### 4. Reading order instead of a pile of files
 
-If a scan results in an error, a file called \_errors.log will also appear in the scans directory with some details to alert the user.
+Report plugins write, per target: `_triage.md` (open services, pattern hits, Exploit-DB lead count,
+anonymous access, SMB facts, Kerberos users, LDAP findings, the UDP reminder), `_coverage.md` (did
+every scan actually finish), `_names.md` (hostnames, domains, e-mail addresses, account names, with a
+ready `/etc/hosts` line), `_searchsploit_versions.txt`, plus `_overview.md` across all targets and
+`_sysreptor*.json`/`.md` for [SysReptor](https://docs.sysreptor.com/) import.
 
-If output matches a defined pattern, a file called \_patterns.log will also appear in the scans directory with details about the matched output.
+---
 
-The scans/xml directory stores any XML output (e.g. from Nmap scans) separately from the main scan outputs, so that the scans directory itself does not get too cluttered.
+## Install
 
-## Testimonials
+Needs a Kali-style machine with `pipx`, `python3` and the usual enumeration tools on `PATH`.
 
-> AutoRecon was invaluable during my OSCP exam, in that it saved me from the tedium of executing my active information gathering commands myself.  I was able to start on a target with all of the information I needed clearly laid in front of me.  I would strongly recommend this utility for anyone in the PWK labs, the OSCP exam, or other environments such as VulnHub or HTB.  It is a great tool for both people just starting down their journey into OffSec and seasoned veterans alike.  Just make sure that somewhere between those two points you take the time to learn what's going on "under the hood" and how / why it scans what it does.
->
->\- b0ats (rooted 5/5 exam hosts)
+```
+./install.sh
+```
 
-> Wow, what a great find! Before using AutoRecon, ReconScan was my goto enumeration script for targets because it automatically ran the enumeration commands after it finds open ports. The only thing missing was the automatic creation of key directories a pentester might need during an engagement (exploit, loot, report, scans). Reconnoitre did this but didn't automatically run those commands for you. I thought ReconScan that was the bee's knees until I gave AutoRecon a try. It's awesome! It combines the best features of Reconnoitre (auto directory creation) and ReconScan (automatically executing the enumeration commands). All I have to do is run it on a target or a set of targets and start going over the information it has already collected while it continues the rest of scan. The proof is in the pudding :) Passed the OSCP exam! Kudos to Tib3rius!
->
->\- werk0ut
+It is a plain shell script and prints every step. In order, it:
 
-> A friend told me about AutoRecon, so I gave it a try in the PWK labs. AutoRecon launches the common tools we all always use, whether it be nmap or nikto, and also creates a nice subfolder system based on the targets you are attacking. The strongest feature of AutoRecon is the speed; on the OSCP exam I left the tool running in the background while I started with another target, and in a matter of minutes I had all of the AutoRecon output waiting for me. AutoRecon creates a file full of commands that you should try manually, some of which may require tweaking (for example, hydra bruteforcing commands). It's good to have that extra checklist.
->
->\- tr3mb0 (rooted 4/5 exam hosts)
+1. `pipx install --force .` — installs this repository as `super-autorecon`, providing the
+   `autorecon` command. It stops with instructions if pipx already has upstream `autorecon`
+   installed, because both claim `~/.local/bin/autorecon`.
+2. Copies `autorecon/default-plugins/` into `~/.local/share/AutoRecon/plugins/`, keeping whatever
+   was there as `plugins.bak-<date>`.
+3. Copies `autorecon/config.toml` and `autorecon/global.toml` into `~/.config/AutoRecon/`, backing up
+   anything already there as `<name>.toml.bak-<date>`, and writes the version stamp.
+4. Copies `autorecon/wordlists/` into `~/.local/share/AutoRecon/wordlists/`.
+5. Installs `launchers/autorecon-exam` and `helpers/ident-query` into `~/.local/bin/`.
+6. Installs the SysReptor commands into `~/.local/bin/`, and, if a SysReptor deployment is found at
+   `~/sysreptor/deploy`, its import plugin into that deployment. Skipped with a note if there is none.
 
-> Being introduced to AutoRecon was a complete game changer for me while taking the OSCP and establishing my penetration testing methodology. AutoRecon is a multi-threaded reconnaissance tool that combines and automates popular enumeration tools to do most of the hard work for you. You can't get much better than that! After running AutoRecon on my OSCP exam hosts, I was given a treasure chest full of information that helped me to start on each host and pass on my first try. The best part of the tool is that it automatically launches further enumeration scans based on the initial port scans (e.g. run enum4linux if SMB is detected). The only bad part is that I did not use this tool sooner! Thanks Tib3rius.
->
->\- rufy (rooted 4/5 exam hosts)
+Pass `--dry-run` to see what it would do and change nothing.
 
-> AutoRecon allows a security researcher to iteratively scan hosts and identify potential attack vectors. Its true power comes in the form of performing scans in the background while the attacker is working on another host. I was able to start my scans and finish a specific host I was working on - and then return to find all relevant scans completed. I was then able to immediately begin trying to gain initial access instead of manually performing the active scanning process. I will continue to use AutoRecon in future penetration tests and CTFs, and highly recommend you do the same.
->
->\- waar (rooted 4.99/5 exam hosts)
+**Steps 2 to 4 are the reason this script exists.** AutoRecon seeds `~/.local/share/AutoRecon/plugins`
+and the two `.toml` files only when they are *absent*; it never refreshes them. Installing the package
+alone would leave an existing machine running its old plugins and old configuration against this
+engine, so `install.sh` replaces them itself and keeps the old copies beside them.
 
-> "If you have to do a task more than twice a day, you need to automate it." That's a piece of advice that an old boss gave to me. AutoRecon takes that lesson to heart. Whether you're sitting in the exam, or in the PWK labs, you can fire off AutoRecon and let it work its magic. I had it running during my last exam while I worked on the buffer overflow. By the time I finished, all the enum data I needed was there for me to go through. 10/10 would recommend for anyone getting into CTF, and anyone who has been at this a long time.
->
->\- whoisflynn
+### Then do the same for root
 
-> I love this tool so much I wrote it.
->
->\- Tib3rius (rooted 5/5 exam hosts)
+AutoRecon only scans UDP as root, so `sudo autorecon` is effectively a second installation: root has
+its own config, its own plugins directory, and on Kali its own copy of the package under
+`/usr/lib/python3/dist-packages`. Without this step `autorecon` and `sudo autorecon` disagree about
+the output layout.
 
-> I highly recommend anyone going for their OSCP, doing CTFs or on HTB to checkout this tool. Been using AutoRecon on HTB for a month before using it over on the PWK labs and it helped me pass my OSCP exam. If you're having a hard time getting settled with an enumeration methodology I encourage you to follow the flow and techniques this script uses. It takes out a lot of the tedious work that you're probably used to while at the same time provide well-organized subdirectories to quickly look over so you don't lose your head. The manual commands it provides are great for those specific situations that need it when you have run out of options. It's a very valuable tool, cannot recommend enough.
->
->\- d0hnuts (rooted 5/5 exam hosts)
+```
+sudo ./install.sh --root
+```
 
-> Autorecon is not just any other tool, it is a recon correlation framweork for engagements. This helped me fire a whole bunch of scans while I was working on other targets. This can help a lot in time management. This assisted me to own 4/5 boxes in pwk exam! Result: Passed!
->
->\- Wh0ami (rooted 4/5 exam hosts)
+It backs root's existing package modules up under
+`/root/.local/share/AutoRecon/package-backup-<date>/`, copies this repository's engine files over
+them, then copies the plugins, config and wordlist into root's own directories. If root already
+imports this repository, it says so and copies nothing.
 
-> The first time I heard of AutoRecon I asked whether I actually needed this, my enumeration was OK... I tried it with an open mind and straight away was a little floored on the amount of information that it would generate. Once I got used to it, and started reading the output I realized how much I was missing.  I used it for the OSCP exam, and it found things I would never have otherwise found. I firmly believe, without AutoRecon I would have failed. It's a great tool, and I'm very impressed what Tib3rius was able to craft up. Definitely something I'm already recommending to others, including you!
->
->\- othornew
+Check the two agree:
 
-> AutoRecon helped me save valuable time in my OSCP exam, allowing me to spend less time scanning systems and more time breaking into them. This software is worth its weight in gold!
->
->\- TorHackr
+```
+sudo autorecon --help | grep -c results-dir-name     # 1
+diff <(autorecon --list) <(sudo autorecon --list)    # no output
+```
 
-> The magical tool that made enumeration a piece of cake, just fire it up and watch the beauty of multi-threading spitting a ton of information that would have taken loads of commands to execute. I certainly believe that by just using AutoRecon in the OSCP exam, half of the effort would already be done. Strongly recommended!
->
->\- Arman (solved 4.5/5 exam hosts)
+**Do not copy the config to root without the engine.** Stock AutoRecon ignores `results-dir-name`
+and leaves the base directory where it was, so the report files end up scattered beside the results
+folder instead of in it — worse than leaving root alone. `--root` always does both together.
+
+### Undo
+
+```
+./install.sh --uninstall          # restores the plugin and config backups, removes what this repo installed
+pipx uninstall super-autorecon    # removes the scanner itself
+```
+
+`--uninstall` puts back the newest `plugins.bak-<date>` and `*.toml.bak-<date>` it finds, so a machine
+that had stock AutoRecon before returns to its own plugins and configuration.
+
+### Requirements
+
+From Kali's repositories, as the plugins invoke them by name: `nmap`, `curl`, `feroxbuster`,
+`gobuster`, `ffuf`, `dirb`, `dirsearch`, `nikto`, `whatweb`, `wpscan`, `droopescan`, `joomscan`,
+`cewl`, `katana`, `arjun`, `git-dumper`, `enum4linux-ng`, `netexec`, `impacket-scripts`, `kerbrute`,
+`ldap-utils`, `smbclient`, `snmp`, `onesixtyone`, `dnsrecon`, `ike-scan`, `rpcbind`/`nfs-common`,
+`chromium` (screenshots), `exploitdb` (offline searchsploit), and `seclists`.
+
+`autorecon/config.toml` and `autorecon/global.toml` reference `/usr/share/seclists/...` and
+`/usr/share/wordlists/dirbuster/...`. Edit those paths if your wordlists live elsewhere.
+
+---
+
+## Using it
+
+```
+mkdir -p ~/lab/10.10.10.5 && cd ~/lab/10.10.10.5
+autorecon 10.10.10.5                      # -> ./Scan_Results/, read _triage.md first
+autorecon 10.10.10.5 --global.domain corp.local    # helps the Kerberos, LDAP and vhost plugins
+autorecon --list                          # every plugin this install has, with slugs
+```
+
+`autorecon-exam [--udp] IP [options]` is the launcher. It keeps upstream's nested tree
+(`<out>/<IP>/scans/...`) on purpose, writes under `$OSCP_EVIDENCE_DIR/autorecon` (or
+`~/exam/evidence/<profile>/autorecon`), applies the six exclusions above, prints every command as it
+runs it, and with `--udp` runs a root `nmap -sU --top-ports 100` in parallel, then feeds SNMP back
+into AutoRecon if 161/udp turns out to be open. It ends by printing the path of `_triage.md`.
+
+Only AutoRecon's own UDP scanning needs root; `autorecon-exam --udp` gets it by running `nmap` under
+`sudo` rather than AutoRecon itself, so it needs nothing from root's installation. If you do run
+`sudo autorecon` directly, install for root as well (above) — otherwise the two produce different
+trees from the same command.
+
+---
+
+## Configuration
+
+`autorecon/config.toml`
+
+| Setting | Why |
+|---|---|
+| `output`, `single-target`, `only-scans-dir`, `results-dir-name` | The one-folder layout described above |
+| `exclude-tags` | The six command-executing or unsafe plugins |
+| `[dirbuster]`, `[subdomain-enum]`, `[vhost-enum]`, `[kerberos-user-enumeration]` | Bounded first-pass wordlists and thread counts: a smaller list that finishes, rather than a large one that does not. Raise them deliberately, after you have a baseline and have looked at how the target responds |
+
+nmap stays at AutoRecon's stock timing (`-T4`, no `--min-rate`), for accuracy over speed.
+
+`autorecon/global.toml` supplies the shared username and password wordlists and the patterns that
+produce `_patterns.log` — one line per interesting observation, whichever plugin saw it: anonymous or
+guest access allowed, directory listing, SMBv1, signing not required, `PUT`/`DELETE` allowed, WebDAV,
+`no_root_squash`, X11 open, credential-looking strings, private-key material, mentions of default
+credentials.
+
+---
+
+## Plugin catalogue
+
+125 plugin files: **41 that do not exist upstream**, **56 modified** upstream plugins, and **28
+shipped byte-identical**. The full table — every plugin's name, slug and tags, and what changed in
+each modified one — is in **[docs/PLUGINS.md](docs/PLUGINS.md)**.
+
+`autorecon --list` prints the same inventory from your own install.
+
+---
+
+## SysReptor reporting (optional)
+
+`autorecon/default-plugins/reporting-sysreptor.py` writes `_sysreptor.json`, `_sysreptor_overview.json` and matching
+Markdown beside every scan, so a scan can be carried into a report without retyping it. Nothing else
+is needed to produce those files — they appear in `Scan_Results` on every run.
+
+`sysreptor/` adds the other half, for anyone running a local
+[SysReptor](https://github.com/Syslifters/sysreptor) instance: a SysReptor plugin that imports those
+files by drag-and-drop, a `sysreptor-push` command that does the same from the shell, and start/stop
+wrappers. Both import routes are additive — text you wrote is never overwritten; regenerated material
+lives in a marked block appended after it.
+
+SysReptor itself is **not** bundled: install it yourself, then see
+[`sysreptor/README.md`](sysreptor/README.md). No API token is in this repository, and none belongs in
+it — `sysreptor-push login` stores yours locally at mode `0600`.
+
+---
+
+## Known limitations
+
+- **Merging upstream is manual.** The core changes live in `autorecon/config.py` and
+  `autorecon/main.py`, so a future AutoRecon release has to be merged rather than patched. The
+  version is `2.0.36+super.1`, which is also the config/plugin staleness stamp.
+- **Root's copy is a distribution package.** On Kali `sudo autorecon` runs
+  `/usr/lib/python3/dist-packages/autorecon`, owned by the `autorecon` package, so upgrading that
+  package reverts what `--root` copied there. Re-run `sudo ./install.sh --root` afterwards. Note
+  that `--root` overwrites those module files wholesale, so any Kali-local changes in them are
+  replaced (the originals are backed up first).
+- **The bundled password list is a fallback.** `global.toml` points
+  `password-wordlist` at `/usr/share/seclists/Passwords/darkweb2017-top100.txt`; `global.toml`
+  defaults are literal strings with no path expansion, so the bundled copy in
+  `~/.local/share/AutoRecon/wordlists/` has to be pointed at by hand on a machine without SecLists.
+- **One box per directory.** Single-target mode is on by default, so a run claims the directory it
+  starts in. For several hosts in one go, add `--no-single-target` and `-o <dir>`.
+- **`_sysreptor_overview.json` and `_tools_used.md`** are written into the run's own folder in
+  single-target mode, rather than one level up as they would be in the nested layout.
+- **The report pages are leads, not proof.** They are built only from files already on disk; nothing
+  in them has been confirmed against the target.
+- **`--exclude-tags` on the command line replaces the configured list.** Repeat the six exclusions if
+  you pass your own.
+- **`ident-enum`** needs the `ident-query` helper on `PATH` (the installer puts it there), or
+  `AUTORECON_IDENT_QUERY` pointing at it.
+- Some report text still suggests `autorecon-cookie`, the retired authenticated-pass launcher that is
+  not shipped here.
+
+---
+
+## Repository layout
+
+```
+autorecon/                  the scanner itself
+  config.py  main.py        the engine, carrying the three core changes described above
+  io.py  plugins.py  targets.py
+  default-plugins/          the 125 plugin files, seeded into ~/.local/share/AutoRecon/plugins
+  config.toml  global.toml  seeded into ~/.config/AutoRecon
+  wordlists/                seeded into ~/.local/share/AutoRecon/wordlists
+launchers/ autorecon-exam
+helpers/   ident-query, used by the ident-enum plugin
+sysreptor/ the optional SysReptor add-on: import plugin, push tool, start/stop scripts
+docs/      PLUGINS.md (the full catalogue), the long-form working guide, upstream's README
+install.sh
+LICENSE    upstream AutoRecon's GPLv3, unmodified
+NOTICE.md  attribution and the list of changes
+```
+
+`docs/autorecon-guide.md` is the long-form guide: what runs automatically versus what is only
+suggested, the per-plugin review, the reasoning behind each addition, and the gaps that are still
+open. It was written for one workstation, so it names absolute paths that will not match yours.
+
+---
+
+## Credits
+
+- **[AutoRecon](https://github.com/Tib3rius/AutoRecon)** — Tib3rius. GPLv3. The scanning engine,
+  plugin API, and the 28 plugins shipped here unchanged plus the 56 these modify.
+- **[SecLists](https://github.com/danielmiessler/SecLists)** — Daniel Miessler and contributors, MIT.
+  `autorecon/wordlists/darkweb2017-top100.txt` is the first 100 lines of its darkweb2017 password list; the
+  configuration points at SecLists paths for everything else.
+- **[SysReptor](https://github.com/Syslifters/sysreptor)** — Syslifters. Not included here; the
+  `sysreptor/` folder only holds the plugin and scripts that talk to an instance you install yourself.
+- Every tool the plugins invoke, each under its own licence.
