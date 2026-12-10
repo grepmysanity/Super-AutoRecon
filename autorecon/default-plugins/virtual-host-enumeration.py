@@ -19,18 +19,23 @@ class VirtualHost(ServiceScan):
         self.add_option('threads', default=10, help='The number of threads to use when enumerating virtual hosts. Default: %(default)s')
         self.match_service_name('^http')
         self.match_service_name('^nacn_http$', negative_match=True)
+        self.match_port('tcp', [5985, 5986, 47001], negative_match=True)   # WinRM / HTTPAPI: not a web application
 
     async def run(self, service):
         hostnames = []
         if self.get_option('hostname'):
             hostnames.append(self.get_option('hostname'))
-        if service.target.type == 'hostname' and service.target.address not in hostnames:
+        # A single-label machine name (for example NICKEL) is not a DNS base domain; FUZZ.NICKEL
+        # resolves to nothing and the whole wordlist comes back as the wildcard response.
+        if service.target.type == 'hostname' and '.' in service.target.address and service.target.address not in hostnames:
             hostnames.append(service.target.address)
-        if self.get_global('domain') and self.get_global('domain') not in hostnames:
+        if self.get_global('domain') and '.' not in self.get_global('domain'):
+            service.warn('Virtual host enumeration: --global.domain "' + self.get_global('domain') + '" has no dot and is ignored. Pass the full domain, e.g. corp.local')
+        elif self.get_global('domain') and self.get_global('domain') not in hostnames:
             hostnames.append(self.get_global('domain'))
 
         if not hostnames:
-            service.info('The target was not a hostname, nor was a hostname provided as an option. Skipping virtual host enumeration.')
+            service.info('No DNS base domain was available (single-label machine names are skipped). Supply --vhost-enum.hostname or --global.domain to run virtual host enumeration.')
             return
 
         scheme   = 'https' if service.secure else 'http'
@@ -80,6 +85,7 @@ class VirtualHost(ServiceScan):
                     '-w', wordlist,
                     '-t', str(self.get_option('threads')),
                     '-mc', 'all',
+                    '-maxtime', '900',
                     '-noninteractive',
                     '-s',
                 ]

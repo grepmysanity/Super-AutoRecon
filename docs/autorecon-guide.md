@@ -1354,7 +1354,7 @@ url
 
 **Fallback:** Inspect the Location header manually; add a verified scoped hostname to /etc/hosts only when needed.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/redirect-host-discovery.py` · SHA-256 `a35b9d8d60738faff311cfbf416ceb66b858a7353faef49b7e268d8960d14049`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/redirect-host-discovery.py` · SHA-256 `0248cee9fe0effab6e60365cb324a8d3958ee2fd9262d9368d82291366031726`
 
 ### Redis Cli (`redis-cli`)
 
@@ -1414,7 +1414,7 @@ Runs the local `searchsploit --nmap` against each Nmap XML file AutoRecon wrote 
 
 **Fallback:** `searchsploit --disable-colour --nmap results/IP/scans/xml/_full_tcp_nmap.xml`, or `searchsploit PRODUCT VERSION` by hand.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-searchsploit.py` · SHA-256 `028321d3efd258bfa6c4aa15da44f5a5acc44921b44e3a98a5255399fb943766`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/reporting-searchsploit.py` · SHA-256 `aa28cfd8e13e26533a904d2caae104e852f7d220720b99c6a612f3ab3cd10279`
 
 ### rpcclient (`rpcclient`)
 
@@ -1652,7 +1652,7 @@ Measures a random Host-header baseline then fuzzes HTTP Host values with ffuf. S
 
 **Fallback:** Use curl with one Host header or a narrowly scoped ffuf request; compare status, length and body.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/virtual-host-enumeration.py` · SHA-256 `406b5a1d2360abe8a904c17c95e65124d15f0a0fa313436ce6c8823d9a40c34a`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/virtual-host-enumeration.py` · SHA-256 `b15285f014aef3711d14b7202c900f8c9034292d68cf543b4c9c58e3f512ff74`
 
 ### whatweb (`whatweb`)
 

@@ -1,6 +1,7 @@
 from autorecon.plugins import Report
 import glob, os, re, shutil, subprocess
 import xml.etree.ElementTree as ET
+import asyncio
 
 # Added 2026-11-04 (local exam prep). Offline only: reads the Nmap XML that AutoRecon
 # already wrote and asks the local Exploit-DB copy for matching product/version entries.
@@ -94,7 +95,9 @@ class SearchsploitVersions(Report):
 					fh.write('=' * 78 + f'\n# {product} {version}   ({", ".join(ports)})\n' + '=' * 78 + '\n')
 					hit = False
 					for q in queries(product, version):
-						r = rows(exe, q)
+						# Report plugins run concurrently; a blocking subprocess here stalled the
+						# others and the heartbeat. Off the loop, still one lookup at a time.
+						r = await asyncio.to_thread(rows, exe, q)
 						if r:
 							hit = True
 							total += min(len(r), MAX_ROWS)

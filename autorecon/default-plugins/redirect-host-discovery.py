@@ -1,5 +1,6 @@
 from autorecon.plugins import ServiceScan
 from urllib.parse import urlparse
+import asyncio
 import requests
 import urllib3
 import os
@@ -27,7 +28,12 @@ class RedirectHostnameDiscovery(ServiceScan):
 		url = f"{'https' if service.secure else 'http'}://{service.target.address}:{service.port}/"
 
 		try:
-			resp = requests.get(url, verify=False, allow_redirects=False)
+			# requests is synchronous and defaults to no timeout, so calling it directly here blocked
+			# the event loop for every other scan, and a target that accepted the connection and then
+			# never answered hung the whole run. Off the loop, and bounded.
+			resp = await asyncio.to_thread(
+				requests.get, url, verify=False, allow_redirects=False, timeout=15
+			)
 
 			if 'Location' in resp.headers:
 				location = resp.headers['Location']
