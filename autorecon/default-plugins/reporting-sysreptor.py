@@ -27,7 +27,7 @@ def evidence_support():
 # Paste the .md, or send the .json with:  sysreptor-push push --project "NAME" <output dir>
 # Contains only what the scans observed; the access/escalation narrative stays yours.
 
-REPO = 'https://github.com/grepmysanity/Autorecon-expansion-plugins'
+REPO = 'https://github.com/grepmysanity/Super-AutoRecon'
 PLUGINS = [
 	('netexec-smb', 'NetExec null-session and guest RID cycling, guest share access'),
 	('ftp-anonymous-tree', 'recursive anonymous FTP listing (Python ftplib, read-only)'),
@@ -427,11 +427,18 @@ def template_appendix():
 	"""Static, pre-cited appendix for the SysReptor design (the template every new project starts from): every custom
 	tool with its purpose, full source, SHA-256 hashes and build commands, AutoRecon itself and its configuration changes.
 	The AutoRecon import adds a marked block below it with only the plugins that produced output; this text is never touched."""
+	# The distribution metadata still carries upstream's 2.0.36, so citing it would
+	# claim stock AutoRecon. main.VERSION is what `autorecon --version` prints and what
+	# this fork actually is; fall back to the metadata only if the import fails.
 	try:
-		import importlib.metadata as md
-		ver = ' ' + md.version('autorecon')
+		from autorecon.main import VERSION as _v
+		ver = ' ' + _v
 	except Exception:
-		ver = ''
+		try:
+			import importlib.metadata as md
+			ver = ' ' + md.version('autorecon')
+		except Exception:
+			ver = ''
 	try:
 		cfg, added = config_changes()
 	except Exception:
@@ -443,7 +450,7 @@ def template_appendix():
 			rows.append(f'| {label} | {where} | {purpose} |')
 			present += [p for p in paths if p not in present]
 	eng = ', '.join(f'`{n}`' for n, _, _ in cfg) + (f'{"; " if cfg else ""}{len(added)} added wordlist(s)' if added else '')
-	rows.append(f'| **AutoRecon{ver}** (Tib3rius, GPL-3.0, <https://github.com/Tib3rius/AutoRecon>) with the plugins published at <{REPO}> | '
+	rows.append(f'| **AutoRecon{ver}** — the Super-AutoRecon fork published at <{REPO}>, forked from AutoRecon by Tib3rius (GPL-3.0, <https://github.com/Tib3rius/AutoRecon>) | '
 				'Kali, every target | Automated service enumeration. Its engine / configuration changes (exam-safety plugin exclusions, thread '
 				'counts, Nmap options' + (f': {eng}' if eng else '') + ') apply to every scan; the diffs are in **Custom Tool Source Code**. '
 				'The AutoRecon plugins that produced output are listed below by the AutoRecon import. |')
