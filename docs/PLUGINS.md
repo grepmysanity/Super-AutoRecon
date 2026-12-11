@@ -8,9 +8,9 @@ Back to the [README](../README.md).
 
 ---
 
-Counts: 126 files total — 42 new, 58 modified from upstream, 26 byte-identical to upstream.
+Counts: 127 files total — 43 new, 58 modified from upstream, 26 byte-identical to upstream.
 
-### Plugins that do not exist upstream (42)
+### Plugins that do not exist upstream (43)
 
 | File | Kind | Plugin name | Slug | Tags |
 |---|---|---|---|---|
@@ -25,6 +25,7 @@ Counts: 126 files total — 42 new, 58 modified from upstream, 26 byte-identical
 | `http-auth.py` | ServiceScan | HTTP Authenticated Pass | `http-auth` | `auth-pass`, `local-addition` |
 | `http-cookies.py` | ServiceScan | HTTP Cookies | `http-cookies` | `cookies`, `default`, `http`, `local-addition`, `safe` |
 | `http-crawl.py` | ServiceScan | HTTP Crawl | `http-crawl` | `crawl`, `default`, `http`, `local-addition`, `safe` |
+| `http-git-recon.py` | ServiceScan | HTTP Exposed .git Recon | `http-git-recon` | `default`, `http`, `local-addition`, `safe` |
 | `http-sensitive-files.py` | ServiceScan | HTTP Sensitive Files | `http-sensitive-files` | `default`, `http`, `local-addition`, `safe` |
 | `ident-enum.py` | ServiceScan | Ident User Enumeration | `ident-enum` | `default`, `ident`, `local-addition`, `safe` |
 | `ike-scan.py` | ServiceScan | IKE Scan | `ike-scan` | `default`, `ike`, `local-addition`, `safe`, `vpn` |

@@ -6,7 +6,7 @@ enumeration: a larger plugin set, a flat one-folder output layout, report pages 
 under time pressure, and defaults chosen so that nothing executes code on the target or guesses
 credentials on its own.
 
-This repository **is** the scanner. The engine, the 126 plugins, the configuration, the launcher and
+This repository **is** the scanner. The engine, the 127 plugins, the configuration, the launcher and
 the wordlist all live here, so there is no upstream download and no patch to apply at install time —
 the three core changes are in `autorecon/config.py` and `autorecon/main.py` directly.
 
@@ -147,7 +147,7 @@ instead of a hardcoded `scans/`.
 
 ### 3. A larger plugin set
 
-126 plugin files: **42 that do not exist upstream**, **58 modified upstream plugins**, and 26 shipped
+127 plugin files: **43 that do not exist upstream**, **58 modified upstream plugins**, and 26 shipped
 unchanged. The additions are mostly either enumeration upstream leaves out (RID cycling, a full
 anonymous FTP tree, a paged anonymous LDAP dump, Kerberos user enumeration, SNMP walks with
 non-`public` communities, content-verified sensitive-file checks, ident ownership lookups) or report
@@ -286,7 +286,7 @@ credentials.
 
 ## Plugin catalogue
 
-126 plugin files: **42 that do not exist upstream**, **58 modified** upstream plugins, and **26
+127 plugin files: **43 that do not exist upstream**, **58 modified** upstream plugins, and **26
 shipped byte-identical**. The full table — every plugin's name, slug and tags, and what changed in
 each modified one — is in **[docs/PLUGINS.md](docs/PLUGINS.md)**.
 
@@ -353,7 +353,7 @@ it — `sysreptor-push login` stores yours locally at mode `0600`.
 autorecon/                  the scanner itself
   config.py  main.py        the engine, carrying the three core changes described above
   io.py  plugins.py  targets.py
-  default-plugins/          the 126 plugin files, seeded into ~/.local/share/AutoRecon/plugins
+  default-plugins/          the 127 plugin files, seeded into ~/.local/share/AutoRecon/plugins
   config.toml  global.toml  seeded into ~/.config/AutoRecon
   wordlists/                seeded into ~/.local/share/AutoRecon/wordlists
   upstream-baseline/        the plugins and config this fork diverged from, for report diffs only

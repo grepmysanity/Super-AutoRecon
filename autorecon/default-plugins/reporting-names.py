@@ -23,6 +23,8 @@ HOST_PATTERNS = [
 	('redirect / link', re.compile(r'(?:Location:\s*|href=["\']|src=["\']|action=["\'])https?://(' + FQDN + r')', re.I)),
 ]
 EMAIL = re.compile(r'\b([A-Za-z0-9][A-Za-z0-9._+-]{0,63})@(' + FQDN + r')\b')
+# scheme://user:password@host -- userinfo, not an e-mail address.
+URL_USERINFO = re.compile(r'://[^/\s@]{1,200}@')
 NOT_HOSTS = re.compile(r'(?i)^(localhost|example\.(com|org|net)|nmap\.org|w3\.org|www\.w3\.org|schemas\..*|.*\.(png|jpe?g|gif|css|js|svg|ico|php|html?|txt|xml|json|woff2?)|.*github\.com|.*googleapis\.com|.*gstatic\.com|.*cloudflare\.com|.*jquery\.com|.*bootstrapcdn\.com|.*jsdelivr\.net|.*microsoft\.com|.*apache\.org|.*openssl\.org|.*php\.net|.*owasp\.org|.*cirt\.net|.*mozilla\.org|.*openssh\.com|.*libssh\.org|.*lysator\.liu\.se|.*ietf\.org|.*nginx\.(org|com)|.*portswigger\.net)$')
 IPV4 = re.compile(r'^\d{1,3}(\.\d{1,3}){3}$')
 
@@ -47,6 +49,12 @@ def harvest(sd):
 		txt = _read(f)
 		if not txt:
 			continue
+		# Drop userinfo from URLs before anything is extracted. An exposed .git/config, a scraped
+		# page or an nmap NSE dump can carry https://deploy:hunter2@git.internal.example/..., and
+		# the e-mail pattern below reads "hunter2@git.internal.example" as an address -- putting a
+		# password into _all_users.txt and _all_emails.txt as if it were an account. Stripping to
+		# "https://" keeps the hostname, which is a real finding, and discards the secret.
+		txt = URL_USERINFO.sub('://', txt)
 		rel = os.path.relpath(f, sd)
 		for label, rx in HOST_PATTERNS:
 			for m in rx.finditer(txt):
@@ -72,7 +80,7 @@ def harvest(sd):
 	linkonly = {h: v for h, v in hosts.items() if v[0] == 'redirect / link' and not any(h.endswith('.' + a) or a.endswith('.' + h) or a == h for a, av in hosts.items() if av[0] != 'redirect / link')}
 	for h in linkonly:
 		hosts.pop(h, None)
-	for pat, why in (('smb_rid_users.txt', 'RID cycling'), ('ldap_anonymous_usernames.txt', 'anonymous LDAP'), ('kerberos_valid_users.txt', 'kerbrute (confirmed)'), ('ident_users.txt', 'ident service owner'), ('finger_users.txt', 'finger (confirmed)'), ('wordpress_users.txt', 'WordPress user enumeration')):
+	for pat, why in (('smb_rid_users.txt', 'RID cycling'), ('ldap_anonymous_usernames.txt', 'anonymous LDAP'), ('kerberos_valid_users.txt', 'kerbrute (confirmed)'), ('ident_users.txt', 'ident service owner'), ('finger_users.txt', 'finger (confirmed)'), ('wordpress_users.txt', 'WordPress user enumeration'), ('*_git_authors.txt', 'exposed .git reflog')):
 		for f in glob.glob(os.path.join(sd, '**', pat), recursive=True):
 			for l in _read(f).splitlines():
 				if re.fullmatch(r'[A-Za-z0-9._$-]{1,64}', l.strip()):
