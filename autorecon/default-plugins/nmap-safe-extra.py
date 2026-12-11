@@ -88,6 +88,12 @@ class NmapSafeExtra(ServiceScan):
 
 	async def run(self, service):
 		scripts, _ = self._entry(service)
+		# Nmap's --script takes either a comma-separated list or a boolean
+		# expression, never both: "(a,b) and not (c)" is rejected outright and
+		# the whole run dies. Join the names with "or" so the parenthesised
+		# group is a valid expression once FILTER is appended.
+		if scripts:
+			scripts = ' or '.join(n.strip() for n in scripts.split(',') if n.strip())
 		if not scripts:
 			return
 		await service.execute('nmap {nmap_extra} -sV -p {port} ' + ('-sU ' if service.protocol == 'udp' else '') + '--script="(' + scripts + ')' + FILTER + '" -oN "{scandir}/{protocol}_{port}_' + service.name.replace('/', '_') + '_nmap.txt" -oX "{scandir}/xml/{protocol}_{port}_' + service.name.replace('/', '_') + '_nmap.xml" {address}')
