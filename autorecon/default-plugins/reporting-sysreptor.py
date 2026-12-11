@@ -315,6 +315,9 @@ def source_appendix(outdir=None, recorded=None):
 
 # --- pre-cited SysReptor template: every custom tool, with purpose, full source, hashes and build commands ---
 _ES = _HOME + '/tools/exam-support/'
+ENGINE_CITATION = _ES + 'citations/autorecon-engine-changes.md'  # modifications to AutoRecon itself; the
+#   engine is vendored in the fork, so custom_files() (plugins only) and config_changes() (the .toml files
+#   only) never see it. Regenerate with citations/gen-engine-citation.sh after changing anything in autorecon/.
 PRECITE_EXTRA = _ES + 'citations/precite-extra.md'   # your own extra pre-citations (e.g. Penelope), appended to Tools and Custom Scripts
 HOST_TOOLS = [   # (files whose source is reproduced, Tool column, Where it runs, Purpose)
 	(['lpe/winlpe.ps1', 'lpe/winlpe.cs'], '`winlpe.ps1`, `winlpe.exe` (built from `winlpe.cs`)', 'Windows target, as the compromised user',
@@ -332,9 +335,6 @@ HOST_TOOLS = [   # (files whose source is reproduced, Tool column, Where it runs
 	(['ad/adhigh'], '`adhigh` (with `adcommon.sh`)', 'Kali, against hosts already administered',
 	 'SMB authentication and administrative access map on assigned hosts. Reports high value leads and next steps; '
 	 'no credential-store collection, recovered-secret reuse or exploitation is performed.'),
-	([_HOME + '/.local/bin/autorecon-exam', _HOME + '/.local/bin/autorecon-cookie'], '`autorecon-exam`, `autorecon-cookie`', 'Kali',
-	 'Launchers for AutoRecon: output isolation and the disabled authenticated entry point '
-	 'obtained by a manual login.'),
 	(['ident-query'], '`ident-query`', 'Kali, against the target (ident tcp/113)',
 	 'Helper for the ident-enum AutoRecon plugin: opens one plain TCP connection to each open port (nothing sent) and asks the '
 	 'target\'s ident service (RFC 1413) which local account owns it. Read-only enumeration; no credentials or payloads.'),
@@ -457,6 +457,11 @@ def template_appendix():
 		 'used (OffSec requires the full code of custom scripts and tools). Delete the entry of any tool you did not use.', '']
 	if cfg or added:
 		P += _config_lines(cfg, added)
+	if os.path.isfile(ENGINE_CITATION):
+		txt = re.sub(r'^<!--[\s\S]*?-->\s*', '', open(ENGINE_CITATION, errors='replace').read()).strip()
+		if txt:
+			P += [txt, '']
+			P += _engine_drift(txt)
 	for p in present:
 		name, data = os.path.basename(p), open(p, 'rb').read()
 		head = f'**{name}** — SHA-256 `{hashlib.sha256(data).hexdigest()}`'
@@ -469,6 +474,27 @@ def template_appendix():
 		P += [head, '', fc + lang, text, fc, '']
 	P += ['The source code of the AutoRecon plugins that produced output is added below by the AutoRecon import.']
 	return [{'title': 'Tools and Custom Scripts', 'content': tools}, {'title': 'Custom Tool Source Code', 'content': '\n'.join(P) + '\n'}]
+
+def _engine_drift(txt):
+	"""Warn in the report itself if the cited diff was generated from a different engine than the one that ran."""
+	try:
+		import autorecon
+		pkg = pathlib.Path(autorecon.__file__).parent
+	except Exception:
+		return []
+	stale = []
+	for name, want in re.findall(r'`([A-Za-z0-9_]+\.py)` . SHA-256 `([0-9a-f]{64})`', txt):
+		f = pkg / name
+		if not f.is_file():
+			continue
+		if hashlib.sha256(f.read_bytes()).hexdigest() != want:
+			stale.append(name)
+	if not stale:
+		return []
+	return ['**The engine citation above is out of date.** These files differ from the hashes it records: '
+	        + ', '.join(f'`{n}`' for n in stale)
+	        + '. Re-run `citations/gen-engine-citation.sh` and re-export before submitting.', '']
+
 
 def _template_blocks():
 	"""template_appendix(), but never fatal: a report must still be written if a cited tool has gone missing."""
