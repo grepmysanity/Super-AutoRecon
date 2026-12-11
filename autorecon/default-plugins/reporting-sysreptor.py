@@ -372,7 +372,7 @@ HOST_TOOLS = [   # (files whose source is reproduced, Tool column, Where it runs
 	 'Learns each Windows/AD host\'s computer and domain name from an unauthenticated SMB banner, LDAP RootDSE or '
 	 'forward-verified DNS PTR, then adds the FQDN and IP to /etc/hosts so Kerberos and certificate-based tooling resolve '
 	 'the name. Enumeration only: no login, no exploitation; only the /etc/hosts write is escalated, and clearing keeps a backup.'),
-	([_HOME + '/tools/nxcspray'], '`nxcspray`', 'Kali, against the targets',
+	(['nxcspray'], '`nxcspray`', 'Kali, against the targets',
 	 'Password spraying through NetExec with the lockout and chaining guards the exam requires: one password per round '
 	 'across all users and services, built-in jitter between rounds and protocols, and an immediate abort of the whole run '
 	 'on the first STATUS_ACCOUNT_LOCKED_OUT. For a host where administrative access is already proven it only PRINTS the '
