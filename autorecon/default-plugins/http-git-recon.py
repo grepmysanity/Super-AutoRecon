@@ -78,23 +78,31 @@ def _parse_index(blob):
 		return [], 'index version 4 (prefix-compressed paths); use git-dumper for the inventory'
 	paths, off = [], 12
 	for _ in range(count):
+		entry_start = off
 		if off + 62 > len(blob):
-			break
+			return [], 'truncated index entry'
 		flags = struct.unpack('>H', blob[off + 60:off + 62])[0]
 		namelen = flags & 0x0FFF
 		extended = bool(flags & 0x4000)
 		p = off + 62 + (2 if extended else 0)
+		if p >= len(blob):
+			return [], 'truncated index path'
 		if namelen < 0x0FFF:
-			name = blob[p:p + namelen]
 			end = p + namelen
-		else:                                   # length did not fit in the flags: NUL-terminated
-			end = blob.index(b'\x00', p) if b'\x00' in blob[p:] else len(blob)
-			name = blob[p:end]
-		paths.append(name.decode('utf-8', 'replace'))
-		off = end + 1
-		off += (-off) % 8 if (off % 8) else 0   # entries are padded to a multiple of 8
-		while off < len(blob) and blob[off:off + 1] == b'\x00':
-			off += 1
+			if end >= len(blob) or blob[end] != 0:
+				return [], 'malformed index path'
+		else:
+			end = blob.find(b'\x00', p)
+			if end < 0:
+				return [], 'unterminated index path'
+		paths.append(blob[p:end].decode('utf-8', 'replace'))
+		# Git pads each entry to an 8-byte boundary measured from that entry's start,
+		# not from the start of the whole index (the 12-byte header is unaligned).
+		entry_size = end + 1 - entry_start
+		off = entry_start + ((entry_size + 7) // 8) * 8
+		if off > len(blob):
+			return [], 'truncated index padding'
+
 	return paths, f'index version {version}, {count} entries'
 
 
@@ -175,6 +183,15 @@ class HTTPGitRecon(ServiceScan):
 		pfx = f'{service.protocol}_{service.port}'
 
 		exposed, blobs, log = await asyncio.to_thread(_recon, target.address, service.port, secure, '/.git/')
+
+		# This plugin uses Python HTTP requests rather than service.execute(), so record
+		# completed execution explicitly for the report manifest and source citation.
+		for entry in target.scans['services'].get(service, {}).values():
+			if entry.get('plugin') is self:
+				entry['executed'] = True
+				entry['artifacts'] = [os.path.relpath(
+					os.path.join(scandir, f'{pfx}_{scheme}_git_recon.txt'), target.basedir)]
+				break
 
 		L = [f'# Exposed .git recon for {scheme}://{target.address}:{service.port}/.git/', '']
 		if not exposed:

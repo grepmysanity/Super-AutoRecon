@@ -1092,6 +1092,10 @@ def run_manifest(target, stamp):
 		row = records.setdefault(plugin.slug, {'slug': plugin.slug, 'file': pathlib.Path(file).name,
 		                         'sha256': _sha(file), 'recorded_commands': 0})
 		row['recorded_commands'] += len(entry.get('commands', []))
+		if entry.get('executed'):
+			row['executed'] = True
+			row['status'] = 'completed'
+			row['artifacts'] = entry.get('artifacts', [])
 	return {'run_id': run_id, 'recorded_utc': stamp, 'profile': os.environ.get('OSCP_PROFILE') or None,
 	        'launcher': str(pathlib.Path(sys.argv[0]).resolve()), 'runtime': sys.executable,
 	        'autorecon_version': version_label, 'effective_files': settings,
