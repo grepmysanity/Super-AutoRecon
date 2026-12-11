@@ -155,6 +155,24 @@ if [ "$MODE" = root ]; then
 		# owner, so the chown is what matters, not the copy.
 		run cp "$SRC"/config.py "$SRC"/main.py "$SRC"/io.py "$SRC"/plugins.py "$SRC"/targets.py "$RPKG/"
 		run cp "$SRC/config.toml" "$SRC/global.toml" "$RPKG/"
+		# The report's custom-tool disclosure diffs the active plugins against the vendored
+		# upstream baseline. Without it here, sudo autorecon finds no baseline and falls back to
+		# Kali's apt-packaged default-plugins, so an apt upgrade of autorecon would silently
+		# change what counts as a local modification. Data only: nothing under it is imported
+		# or executed. The case guard is why this is not a bare rm -rf on a variable.
+		if [ -d "$SRC/upstream-baseline" ]; then
+			case "$RPKG" in
+				/*/autorecon)
+					[ -d "$RPKG/upstream-baseline" ] && run rm -rf "$RPKG/upstream-baseline"
+					run cp -R "$SRC/upstream-baseline" "$RPKG/"
+					run chown -R root:root "$RPKG/upstream-baseline"
+					run find "$RPKG/upstream-baseline" -type d -exec chmod 755 {} +
+					run find "$RPKG/upstream-baseline" -type f -exec chmod 644 {} +
+					say "upstream baseline for the report's disclosure: $(ls -1 "$SRC"/upstream-baseline/default-plugins/*.py | wc -l | tr -d ' ') files"
+					;;
+				*) say "NOT copying the upstream baseline: unexpected package path $RPKG" ;;
+			esac
+		fi
 		for f in config.py main.py io.py plugins.py targets.py config.toml global.toml; do
 			run chown root:root "$RPKG/$f"
 			run chmod 644 "$RPKG/$f"
