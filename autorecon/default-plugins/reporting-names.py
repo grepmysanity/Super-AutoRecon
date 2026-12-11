@@ -50,10 +50,12 @@ def harvest(sd):
 		if not txt:
 			continue
 		# Drop userinfo from URLs before anything is extracted. An exposed .git/config, a scraped
-		# page or an nmap NSE dump can carry https://deploy:hunter2@git.internal.example/..., and
-		# the e-mail pattern below reads "hunter2@git.internal.example" as an address -- putting a
-		# password into _all_users.txt and _all_emails.txt as if it were an account. Stripping to
-		# "https://" keeps the hostname, which is a real finding, and discards the secret.
+		# page or an nmap NSE dump can carry a remote URL with an account and a secret in front of
+		# the @ sign. The e-mail pattern below then reads "secret@host" as an address, putting a
+		# password into _all_users.txt and _all_emails.txt as if it were an account -- a password
+		# in a spraying list. Stripping the userinfo keeps the hostname, a real finding, and
+		# discards the secret. (Spelling a full example here would be a credential-shaped literal
+		# in plugin source, which sysreptor-push's screen matches; see http-git-recon.py.)
 		txt = URL_USERINFO.sub('://', txt)
 		rel = os.path.relpath(f, sd)
 		for label, rx in HOST_PATTERNS:

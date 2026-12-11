@@ -20,7 +20,7 @@
 #     755/644, so this plugin chmods what it writes to 600 itself.
 #   * the report staying clean. nmap's own NSE output quotes .git/config, so the credential lands
 #     in the nmap .txt and from there in _sysreptor.json regardless of this plugin. sysreptor-push
-#     matches `https://user:pass@` and refuses the whole push with "possible credential value" --
+#     matches a remote URL carrying userinfo and refuses the push, "possible credential value" --
 #     expected, not a malfunction, but know it before you are mid-report.
 # It is deliberately NOT fed to the name harvest: a password is not a username and _all_users.txt
 # is a spraying list.
@@ -44,7 +44,7 @@ REFLOG_RX = re.compile(
 	r'^(?P<old>[0-9a-f]{40}) (?P<new>[0-9a-f]{40}) (?P<name>.*?) <(?P<email>[^>]*)> '
 	r'(?P<ts>\d+) (?P<tz>[+-]\d{4})\t(?P<action>.*)$')
 # Replace userinfo in a remote URL without keeping the secret.
-URL_CRED_RX = re.compile(r'(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?P<user>[^/@\s]+)@')
+URL_CRED_RX = re.compile(r'(?P<scheme>[a-zA-Z][a-zA-Z0-9+.-]*://)(?P<user>[^/@\s]+)@')  # userinfo before the @
 
 
 def _fetch(host, port, secure, path):
@@ -109,8 +109,13 @@ def _parse_reflog(text):
 
 
 def _creds(lines):
-	"""(account, secret, host) for every remote URL carrying userinfo. Secret may be '' for a
-	single-component userinfo, which is usually a token rather than a username."""
+	"""(account, secret, host) for every remote URL carrying userinfo -- the account and secret
+	in front of the @ sign. Secret is '' for a single-component userinfo, usually a token rather
+	than a username.
+
+	Nothing in this file spells a full user:secret URL as a literal. Plugin source is embedded in
+	the report appendix, and sysreptor-push matches that shape and refuses the push, so an example
+	in a comment here would block every export."""
 	out = []
 	for line in lines:
 		m = URL_CRED_RX.search(line)

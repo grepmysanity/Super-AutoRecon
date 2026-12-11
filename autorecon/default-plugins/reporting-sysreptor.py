@@ -555,10 +555,27 @@ def invocations(sd):
 			fh.write(cur + '\n')
 	return seen
 
+# scheme://account:secret@host in saved output -- nmap's NSE quotes .git/config verbatim, so a
+# credential reaches this payload without anything here asking for it. sysreptor-push matches
+# exactly this shape and die()s on the whole push, which would strand a report mid-exam over a
+# finding the operator already has. Keep the account and the host, both findings, and replace the
+# secret with "redacted" -- which is also a BENIGN_EXAMPLE term in that screen, so the push runs.
+# The value itself stays in the evidence: the nmap .txt, git-raw/config and {port}_git_credentials.txt.
+URL_USERINFO = re.compile(r'(?P<scheme>(?:https?|ftp|ssh|git)://)(?P<user>[^/@\s]{1,200})@')
+
+def _strip_userinfo(text):
+	def sub(m):
+		account, sep, _secret = m.group('user').partition(':')
+		# No colon: a lone userinfo component is as often a token as a name, so do not print it.
+		return m.group('scheme') + (f'{account}:redacted@' if sep else 'redacted@')
+	return URL_USERINFO.sub(sub, text)
+
 def _read(p, cap=300000):
+	# Only feeds the import payload; hashes and embedded source use read_bytes(), so scrubbing
+	# here cannot change a cited SHA-256.
 	try:
 		with open(p, errors='replace') as fh:
-			return fh.read(cap)
+			return _strip_userinfo(fh.read(cap))
 	except OSError:
 		return ''
 

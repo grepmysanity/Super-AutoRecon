@@ -46,7 +46,7 @@ LAYOUT = [
 	  '_tools_used.md', 'report.md']),
 	('06-provenance', 'every command as run, and how this scan was invoked',
 	 ['_commands.log', '_autorecon_invocations.txt', '_run_manifest.json', '_patterns.log',
-	  '_rerun_with_domain.sh']),
+	  '_rerun_with_domain.sh', '_errors.log']),
 ]
 
 KEEP = ('notes.txt', 'local.txt', 'proof.txt', 'xml', '00-START-HERE.md')
