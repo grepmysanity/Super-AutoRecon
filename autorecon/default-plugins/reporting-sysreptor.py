@@ -134,12 +134,19 @@ def citation(outdir=None):
 		else 'No custom or modified AutoRecon plugin has recorded execution in this export.')
 	return {'title': 'Tools and Custom Scripts', 'content': body + '\n'}
 
-def _stock_dirs():
-	# Stock plugins of every AutoRecon install (the running one first): pipx for the user, Kali's apt
-	# package under sudo. A plugin identical to any of them counts as stock.
+def _baseline_dir():
+	# The upstream plugins and configuration this fork diverged from, vendored in the package.
 	import autorecon
+	return pathlib.Path(autorecon.__file__).parent / 'upstream-baseline'
+
+def _stock_dirs():
+	# Upstream plugins, the vendored baseline first. The running package is NOT a stock reference:
+	# after the fold its default-plugins ARE the custom set, so comparing against it made every
+	# plugin look identical to stock and the disclosure came out empty. An upstream AutoRecon that
+	# happens to be installed alongside (pipx for the user, Kali's apt package under sudo) is still
+	# consulted. A plugin identical to any of them counts as stock.
 	homes = [os.path.expanduser('~')] + ([os.path.expanduser('~' + os.environ['SUDO_USER'])] if os.environ.get('SUDO_USER') else [])
-	cands = [os.path.join(os.path.dirname(autorecon.__file__), 'default-plugins')]
+	cands = [str(_baseline_dir() / 'default-plugins')]
 	for h in homes:
 		cands += sorted(glob.glob(os.path.join(h, '.local/share/pipx/venvs/autorecon/lib/python3*/site-packages/autorecon/default-plugins')))
 	cands += sorted(glob.glob('/usr/lib/python3*/dist-packages/autorecon/default-plugins'))
@@ -174,15 +181,14 @@ def _config_keys(node, prefix=()):
 
 def config_changes():
 	"""Compare effective config keys without disclosing their values."""
-	import autorecon
-	pkg = pathlib.Path(autorecon.__file__).parent
+	base = _baseline_dir()
 	out = []
 	for name, field in (('config.toml', 'config_file'), ('global.toml', 'global_file')):
 		cdir = config.get('config_dir') or ''
 		active = config.get(field) or (str(pathlib.Path(cdir) / name) if cdir else '')
 		if not active:
 			continue
-		mine, stock = pathlib.Path(active), pkg / name
+		mine, stock = pathlib.Path(active), base / name
 		if not mine.is_file() or not stock.is_file() or mine.read_bytes() == stock.read_bytes():
 			continue
 		try:
@@ -193,12 +199,12 @@ def config_changes():
 		except (OSError, ValueError):
 			lines = ['Configuration differs. Contents omitted.']
 		out.append((name, str(mine), '\n'.join(lines) or 'Formatting or comments changed.'))
-	stock_wordlists = pkg / 'wordlists'
+	stock_wordlists = base / 'wordlists.txt'
 	wl_dir = config.get('data_dir')
 	if not wl_dir:
 		return out, []
 	wl_dir = pathlib.Path(wl_dir) / 'wordlists'
-	stock_names = {p.name for p in stock_wordlists.iterdir()} if stock_wordlists.is_dir() else set()
+	stock_names = set(stock_wordlists.read_text().split()) if stock_wordlists.is_file() else set()
 	added = [(p.name, str(p)) for p in sorted(wl_dir.glob('*'))
 	         if p.is_file() and p.name not in stock_names]
 	return out, added

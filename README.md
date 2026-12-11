@@ -300,6 +300,12 @@ each modified one — is in **[docs/PLUGINS.md](docs/PLUGINS.md)**.
 Markdown beside every scan, so a scan can be carried into a report without retyping it. Nothing else
 is needed to produce those files — they appear in `Scan_Results` on every run.
 
+Part of what it writes is a disclosure appendix: which plugins are this fork's own and which are
+upstream files that were changed, with the source and a diff for each. It builds that by comparing
+the active plugins against `autorecon/upstream-baseline/`, a copy of the plugin set and
+configuration this fork diverged from. The comparison needs no network and no second AutoRecon
+install, and the baseline is never loaded or executed.
+
 `sysreptor/` adds the other half, for anyone running a local
 [SysReptor](https://github.com/Syslifters/sysreptor) instance: a SysReptor plugin that imports those
 files by drag-and-drop, a `sysreptor-push` command that does the same from the shell, and start/stop
@@ -350,6 +356,7 @@ autorecon/                  the scanner itself
   default-plugins/          the 126 plugin files, seeded into ~/.local/share/AutoRecon/plugins
   config.toml  global.toml  seeded into ~/.config/AutoRecon
   wordlists/                seeded into ~/.local/share/AutoRecon/wordlists
+  upstream-baseline/        the plugins and config this fork diverged from, for report diffs only
 launchers/ autorecon-exam
 helpers/   ident-query, used by the ident-enum plugin
 sysreptor/ the optional SysReptor add-on: import plugin, push tool, start/stop scripts

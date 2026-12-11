@@ -1632,7 +1632,7 @@ Uses Gobuster DNS with a configured domain and wordlists to discover subdomains.
 
 **Fallback:** Use dig for known names and a short scoped wordlist; discovered names are not automatically in scope.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/subdomain-enumeration.py` · SHA-256 `a62c4927d364215b1c65bb4e1af467b0ffe247c3da48ff34ae991e5a31f1d711`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/subdomain-enumeration.py` · SHA-256 `637743d00d6db18d84a51cf09ab3a74b15d6645f5d328ce773d7ff7bb4c64776`
 
 ### Virtual Host Enumeration (`vhost-enum`)
 

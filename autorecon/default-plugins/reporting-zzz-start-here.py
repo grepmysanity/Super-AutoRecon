@@ -3,9 +3,16 @@
 # alphabetically that puts _all_emails.txt first and _triage.md four fifths of the way down, so the
 # listing's first impression is noise and nothing says where to begin.
 #
-# This runs last (zzz), after every other report has written and read what it needs, and:
+# This plugin:
 #   * files the reports and deliverables into numbered folders, in reading order;
 #   * writes 00-START-HERE.md, which sorts above them and says what is where.
+#
+# The zzz in the filename is cosmetic. Report plugins are NOT serialised: main.py sorts them by
+# priority and then create_task()s them all together, and every report plugin carries the default
+# priority of 1, so this one races the other thirteen rather than following them. What makes the
+# move safe is that run() below contains no await, so it is atomic against the other report tasks,
+# and that _sort is idempotent, so the final all-targets pass can re-file whatever the per-target
+# pass left. KEEP run() FREE OF AWAIT -- one await and another report can read a path mid-move.
 #
 # Per-service directories (tcp443/, udp161/), xml/ and the operator's own notes.txt / local.txt /
 # proof.txt are left where they are: the first two are the evidence, the last three are yours.

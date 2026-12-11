@@ -3,6 +3,9 @@ import os
 
 # Local fix 2026-11-05: the stock command never passed --subdomain-enum.threads to gobuster (-t added).
 # Local fix 2026-11-12: gobuster 3.8 renamed the flags (-d is now --delay): use --domain / --resolver.
+# The resolver carries an explicit :53 because gobuster only supplies the default port when the
+# value has no colon, and {addressv6} is bracketed for an IPv6 target -- [2001:db8::1] would
+# reach the dialer without a port and fail with "missing port in address".
 # A domain without a dot (e.g. a NetBIOS name passed by mistake) is skipped with a message.
 
 class SubdomainEnumeration(ServiceScan):
@@ -37,6 +40,6 @@ class SubdomainEnumeration(ServiceScan):
 			for wordlist in self.get_option('wordlist'):
 				name = os.path.splitext(os.path.basename(wordlist))[0]
 				for domain in domains:
-					await service.execute('gobuster dns --domain ' + domain + ' --resolver {addressv6} --no-color -t ' + str(self.get_option('threads')) + ' -w ' + wordlist + ' -o "{scandir}/{protocol}_{port}_' + domain + '_subdomains_' + name + '.txt"')
+					await service.execute('gobuster dns --domain ' + domain + ' --resolver {addressv6}:53 --no-color -t ' + str(self.get_option('threads')) + ' -w ' + wordlist + ' -o "{scandir}/{protocol}_{port}_' + domain + '_subdomains_' + name + '.txt"')
 		else:
 			service.info('The target was not a domain, nor was a domain provided as an option. Skipping subdomain enumeration.')
