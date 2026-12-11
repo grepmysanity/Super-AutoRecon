@@ -8,9 +8,9 @@ Back to the [README](../README.md).
 
 ---
 
-Counts: 125 files total — 41 new, 58 modified from upstream, 26 byte-identical to upstream.
+Counts: 126 files total — 42 new, 58 modified from upstream, 26 byte-identical to upstream.
 
-### Plugins that do not exist upstream (41)
+### Plugins that do not exist upstream (42)
 
 | File | Kind | Plugin name | Slug | Tags |
 |---|---|---|---|---|
@@ -45,6 +45,7 @@ Counts: 125 files total — 41 new, 58 modified from upstream, 26 byte-identical
 | `reporting-sysreptor.py` | Report | SysReptor Overview | — | `default`, `local-addition`, `report`, `safe` |
 | `reporting-triage.py` | Report | Triage Summary | — | `default`, `local-addition`, `report`, `safe` |
 | `reporting-zz-overview.py` | Report | Engagement Overview | `engagement-overview` | `default`, `local-addition`, `report`, `safe` |
+| `reporting-zzz-start-here.py` | Report | Start Here Index | `start-here` | `default`, `local-addition`, `report`, `safe` |
 | `rmi-registry.py` | ServiceScan | RMI Registry (safe) | `rmi-registry-safe` | `default`, `local-addition`, `rmi`, `safe` |
 | `smb-share-listing.py` | ServiceScan | SMB Share Listing | `smb-share-listing` | `active-directory`, `default`, `local-addition`, `safe`, `smb` |
 | `snmp-community-walk.py` | ServiceScan | SNMP Discovered Community Walk | — | `default`, `local-addition`, `safe`, `snmp` |

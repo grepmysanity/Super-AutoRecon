@@ -1652,7 +1652,7 @@ Measures a random Host-header baseline then fuzzes HTTP Host values with ffuf. S
 
 **Fallback:** Use curl with one Host header or a narrowly scoped ffuf request; compare status, length and body.
 
-**Source:** `/home/kali/.local/share/AutoRecon/plugins/virtual-host-enumeration.py` · SHA-256 `b15285f014aef3711d14b7202c900f8c9034292d68cf543b4c9c58e3f512ff74`
+**Source:** `/home/kali/.local/share/AutoRecon/plugins/virtual-host-enumeration.py` · SHA-256 `282ef42dee2662414e9fc6cea447ac65c876bae1f094ebd30a7ab4e6dbaf2e59`
 
 ### whatweb (`whatweb`)
 
